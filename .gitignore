@@ -1,0 +1,17 @@
+# Ignore everything
+*
+
+# Allow .c and .h files
+!*.c
+!*.h
+
+# Allow Makefile
+!Makefile
+
+# Allow README.md
+!README.md
+!CHANGELOG.md
+
+!.gitignore
+!.gitea/
+!.gitea/**
