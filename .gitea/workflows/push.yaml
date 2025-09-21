@@ -16,4 +16,4 @@ jobs:
           fetch-depth: 0
       - name: Run joj3
         run: |
-          sudo -E -u tt joj3 -conf-root /home/tt/.config/joj/project1/          
+          sudo -E -u tt joj3 -conf-root /home/tt/.config/joj/p1/          
