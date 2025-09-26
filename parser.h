@@ -1,10 +1,10 @@
 #ifndef MUMSH_PARSER_H
 #define MUMSH_PARSER_H
 
-#include "lexer.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "lexer.h"
 
 typedef uint8_t redirect_type_t;
 // Redirection type value macros
