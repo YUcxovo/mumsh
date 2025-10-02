@@ -1,13 +1,14 @@
 # Ignore everything
 *
 
-# Allow .c and .h files
-!*.c
-!*.h
-
 # Allow Makefile
 !Makefile
-!CMakeLists.txt
+
+!src/
+!src/*.c
+!src/*.h
+!include/
+!include/*.h
 
 # Allow README.md
 !README.md
