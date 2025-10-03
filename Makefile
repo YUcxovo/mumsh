@@ -1,6 +1,6 @@
 CC ?= clang-18
-CFLAGS ?= -std=gnu17 -O2 -Wall -Wextra -Werror -pedantic -Wno-unused-result -Wconversion -Wvla
-MUMSH_SRC = $(wildcard *.c) $(wildcard src/*.c)
+CFLAGS ?= -std=gnu17 -O2 -Wall -Wextra -Werror -pedantic -Wno-unused-result -Wconversion -Wvla -Iinclude
+MUMSH_SRC = $(wildcard src/*.c)
 MUMSH = mumsh
 MUMSH_ASAN = mumsh_asan
 MUMSH_ASAN_FLAGS = -DDEBUG -g -fsanitize=address -fno-omit-frame-pointer -fno-sanitize-recover=all
@@ -45,11 +45,13 @@ msan: $(MUMSH_MSAN)
 
 sanitize-all: asan ubsan msan
 
-# Code quality: cpplint and cppcheck
 lint:
-	cpplint --linelength=120 --filter=-legal,-readability/casting,-whitespace,-runtime/printf,-runtime/threadsafe_fn,-readability/todo,-build/include_subdir,-build/header_guard *.h *.c
+	cpplint --linelength=120 --filter=-legal,-readability/casting,-whitespace,-runtime/printf,-runtime/threadsafe_fn,-readability/todo,-build/include_subdir,-build/header_guard include/*.h src/*.c
 
 static:
-	cppcheck --enable=all *.h *.c
+	cppcheck --enable=all -Iinclude include/*.h src/*.c
 
-qa: lint static
+tidy:
+	clang-tidy include/*.h src/*.c -- -Iinclude
+
+qa: lint static tidy
