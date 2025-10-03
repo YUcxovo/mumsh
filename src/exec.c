@@ -15,6 +15,7 @@
 #define EXIT_CODE_COMMAND_NOT_FOUND 127
 #define EXIT_CODE_SIGNAL_BASE 128
 #define DECIMAL_BASE 10
+#define FILE_PERMISSIONS 0644
 
 static bool is_builtin_command(const char *cmd_name) {
     if (cmd_name == NULL) {
@@ -61,7 +62,54 @@ static int exec_external(const Command *cmd) {
         perror("mumsh: fork");
         return -1;
     } else if (pid == 0) {
-        // TODO: Redirections
+        if (cmd->in.type == RD_IN) {
+            // Input
+            int in_fd = open(cmd->in.path, O_RDONLY);
+            if (in_fd == -1) {
+                perror(cmd->in.path);
+                exit(EXIT_CODE_COMMAND_NOT_FOUND);
+            }
+
+            if (dup2(in_fd, STDIN_FILENO) == -1) {
+                perror("mumsh: dup2 stdin");
+                close(in_fd);
+                exit(EXIT_CODE_COMMAND_NOT_FOUND);
+            }
+
+            close(in_fd);
+        }
+
+        if (cmd->out.type == RD_OUT_TRUNC) {
+            // Output
+            int out_fd = open(cmd->out.path, O_WRONLY | O_CREAT | O_TRUNC, FILE_PERMISSIONS);
+            if (out_fd == -1) {
+                perror(cmd->out.path);
+                exit(EXIT_CODE_COMMAND_NOT_FOUND);
+            }
+
+            if (dup2(out_fd, STDOUT_FILENO) == -1) {
+                perror("mumsh: dup2 stdout");
+                close(out_fd);
+                exit(EXIT_CODE_COMMAND_NOT_FOUND);
+            }
+
+            close(out_fd);
+        } else if (cmd->out.type == RD_OUT_APPEND) {
+            // Append
+            int out_fd = open(cmd->out.path, O_WRONLY | O_CREAT | O_APPEND, FILE_PERMISSIONS);
+            if (out_fd == -1) {
+                perror(cmd->out.path);
+                exit(EXIT_CODE_COMMAND_NOT_FOUND);
+            }
+
+            if (dup2(out_fd, STDOUT_FILENO) == -1) {
+                perror("mumsh: dup2 stdout");
+                close(out_fd);
+                exit(EXIT_CODE_COMMAND_NOT_FOUND);
+            }
+
+            close(out_fd);
+        }
 
         if (execvp(cmd->argv[0], cmd->argv) == -1) {
             perror(cmd->argv[0]);
