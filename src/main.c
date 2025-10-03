@@ -1,8 +1,11 @@
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "exec.h"
 #include "mumsh.h"
+#include "parser.h"
 
 int main(void) {
     char buf[MUMSH_MAX_LINE + 2];
@@ -28,11 +31,21 @@ int main(void) {
             } while (ch != '\n' && ch != EOF);
         }
 
-        // Exit
-        if (strcmp(buf, "exit") == 0) {
-            puts("exit");
-            break;
+        if (strlen(buf) == 0) {
+            continue;
         }
+
+        Command *cmd = parse_line(buf);
+        if (cmd == NULL) {
+            fprintf(stderr, "mumsh: command line parsing error\n");
+            continue;
+        }
+
+        int exit_code = exec_command(cmd);
+
+        free_command(cmd);
+
+        (void)exit_code;
     }
 
     return 0;
