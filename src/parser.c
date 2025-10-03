@@ -76,7 +76,7 @@ Command *parse_tokens(token_t **tokens) {
     size_t token_index = 0;
 
     while (tokens[token_index] != NULL) {
-        token_t *token = tokens[token_index];
+        const token_t *token = tokens[token_index];
 
         if (token->type == TOK_WORD) {
             // Word
