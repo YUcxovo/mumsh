@@ -45,6 +45,8 @@ static int exec_builtin(const Command *cmd) {
             }
         }
 
+        puts("exit");
+        fflush(stdout);
         exit(exit_code);
     }
 
