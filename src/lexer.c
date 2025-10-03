@@ -9,10 +9,8 @@
 #include "util.h"
 
 #define INITIAL_TOKEN_CAPACITY 16
-
-#define MAX_TOKEN_CAPACITY (SIZE_MAX / sizeof(token_t *) / 2)
-
 #define MAX_TOKEN_LENGTH 4096
+#define MAX_TOKEN_CAPACITY (SIZE_MAX / sizeof(token_t *) / 2)
 
 static token_t *create_token(token_type_t type, const char *text) {
     token_t *tok = (token_t *)malloc(sizeof(token_t));
