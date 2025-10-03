@@ -10,6 +10,10 @@
 
 #define INITIAL_TOKEN_CAPACITY 16
 
+#define MAX_TOKEN_CAPACITY (SIZE_MAX / sizeof(token_t *) / 2)
+
+#define MAX_TOKEN_LENGTH 4096
+
 static token_t *create_token(token_type_t type, const char *text) {
     token_t *tok = (token_t *)malloc(sizeof(token_t));
     if (tok == NULL) {
@@ -28,7 +32,17 @@ static token_t *create_token(token_type_t type, const char *text) {
 
 static token_t **expand_token_array(token_t **tokens, size_t *capacity) {
     size_t old_capacity = *capacity;
+
+    if (old_capacity > MAX_TOKEN_CAPACITY) {
+        return NULL;
+    }
+
     size_t new_capacity = old_capacity * 2;
+
+    if (new_capacity < old_capacity || new_capacity > MAX_TOKEN_CAPACITY) {
+        return NULL;
+    }
+
     void *temp = (void *)tokens;
     token_t **new_tokens = (token_t **)realloc(temp, new_capacity * sizeof(token_t *));
     if (new_tokens == NULL) {
@@ -116,6 +130,12 @@ token_t **lexer_tokenize(const char *line) {
             }
 
             size_t len = (size_t)(p - start);
+
+            if (len > MAX_TOKEN_LENGTH) {
+                lexer_free_tokens(tokens);
+                return NULL;
+            }
+
             char *word = (char *)malloc(len + 1);
             if (word == NULL) {
                 lexer_free_tokens(tokens);
@@ -141,17 +161,37 @@ token_t **lexer_tokenize(const char *line) {
     return tokens;
 }
 
+// Internal helper for safer token cleanup with explicit count
+static void lexer_free_tokens_safe(token_t **tokens, size_t count) {
+    if (tokens == NULL) {
+        return;
+    }
+
+    // Free individual tokens up to count (safer than relying on NULL terminator)
+    for (size_t i = 0; i < count; i++) {
+        if (tokens[i] != NULL) {
+            if (tokens[i]->text != NULL) {
+                free(tokens[i]->text);
+                tokens[i]->text = NULL; // Prevent double-free
+            }
+            free(tokens[i]);
+            tokens[i] = NULL; // Prevent double-free
+        }
+    }
+
+    free((void *)tokens);
+}
+
 void lexer_free_tokens(token_t **tokens) {
     if (tokens == NULL) {
         return;
     }
 
-    for (size_t i = 0; tokens[i] != NULL; i++) {
-        if (tokens[i]->text != NULL) {
-            free(tokens[i]->text);
-        }
-        free(tokens[i]);
+    // Count tokens to avoid relying solely on NULL terminator
+    size_t count = 0;
+    while (tokens[count] != NULL) {
+        count++;
     }
 
-    free((void *)tokens);
+    lexer_free_tokens_safe(tokens, count);
 }
