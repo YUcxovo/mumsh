@@ -161,21 +161,19 @@ token_t **lexer_tokenize(const char *line) {
     return tokens;
 }
 
-// Internal helper for safer token cleanup with explicit count
-static void lexer_free_tokens_safe(token_t **tokens, size_t count) {
+static void lexer_free_tokens_helper(token_t **tokens, size_t count) {
     if (tokens == NULL) {
         return;
     }
 
-    // Free individual tokens up to count (safer than relying on NULL terminator)
     for (size_t i = 0; i < count; i++) {
         if (tokens[i] != NULL) {
             if (tokens[i]->text != NULL) {
                 free(tokens[i]->text);
-                tokens[i]->text = NULL; // Prevent double-free
+                tokens[i]->text = NULL;
             }
             free(tokens[i]);
-            tokens[i] = NULL; // Prevent double-free
+            tokens[i] = NULL;
         }
     }
 
@@ -187,11 +185,10 @@ void lexer_free_tokens(token_t **tokens) {
         return;
     }
 
-    // Count tokens to avoid relying solely on NULL terminator
     size_t count = 0;
     while (tokens[count] != NULL) {
         count++;
     }
 
-    lexer_free_tokens_safe(tokens, count);
+    lexer_free_tokens_helper(tokens, count);
 }
