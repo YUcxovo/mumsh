@@ -75,10 +75,9 @@ int exec_command(const Command *cmd) {
     return exec_external(cmd);
 }
 
-// Helper function to set up input redirection
 static int setup_input_redirection(const Redirect *redirect) {
     if (redirect == NULL || redirect->type != RD_IN) {
-        return 0; // No redirection needed
+        return 0;
     }
 
     int in_fd = open(redirect->path, O_RDONLY);
@@ -97,10 +96,9 @@ static int setup_input_redirection(const Redirect *redirect) {
     return 0;
 }
 
-// Helper function to set up output redirection
 static int setup_output_redirection(const Redirect *redirect) {
     if (redirect == NULL || redirect->type == RD_NONE) {
-        return 0; // No redirection needed
+        return 0;
     }
 
     int flags = O_WRONLY | O_CREAT;
@@ -109,7 +107,7 @@ static int setup_output_redirection(const Redirect *redirect) {
     } else if (redirect->type == RD_OUT_APPEND) {
         flags |= O_APPEND;
     } else {
-        return 0; // Not an output redirection
+        return 0;
     }
 
     int out_fd = open(redirect->path, flags, FILE_PERMISSIONS);
@@ -128,20 +126,15 @@ static int setup_output_redirection(const Redirect *redirect) {
     return 0;
 }
 
-// Helper function to set up pipeline input/output for a command
 static void setup_pipeline_io(size_t cmd_index, size_t total_commands, int (*pipes)[2]) {
-    // Set up input
     if (cmd_index > 0) {
-        // Not first command - read from previous pipe
         if (dup2(pipes[cmd_index - 1][0], STDIN_FILENO) == -1) {
             perror("mumsh: dup2 stdin");
             exit(EXIT_CODE_COMMAND_NOT_FOUND);
         }
     }
 
-    // Set up output
     if (cmd_index < total_commands - 1) {
-        // Not last command - write to next pipe
         if (dup2(pipes[cmd_index][1], STDOUT_FILENO) == -1) {
             perror("mumsh: dup2 stdout");
             exit(EXIT_CODE_COMMAND_NOT_FOUND);
@@ -149,7 +142,6 @@ static void setup_pipeline_io(size_t cmd_index, size_t total_commands, int (*pip
     }
 }
 
-// Helper function to close all pipes
 static void cleanup_pipes(int (*pipes)[2], size_t pipe_count) {
     if (pipes == NULL) {
         return;
@@ -161,7 +153,6 @@ static void cleanup_pipes(int (*pipes)[2], size_t pipe_count) {
     }
 }
 
-// Helper function to kill all processes in case of error
 static void cleanup_processes(pid_t *pids, size_t process_count) {
     if (pids == NULL) {
         return;
@@ -174,44 +165,36 @@ static void cleanup_processes(pid_t *pids, size_t process_count) {
     }
 }
 
-// Unified child process execution function
 static int execute_child_process(const Command *cmd, size_t cmd_index,
                                  size_t total_commands, int (*pipes)[2]) {
     if (cmd == NULL || cmd->argv == NULL || cmd->argv[0] == NULL) {
         exit(EXIT_CODE_COMMAND_NOT_FOUND);
     }
 
-    // Set up pipeline I/O first
     setup_pipeline_io(cmd_index, total_commands, pipes);
 
-    // Handle file redirections (only for first/last commands)
     if (cmd_index == 0) {
-        // First command - check for input redirection
         if (setup_input_redirection(&cmd->in) == -1) {
             exit(EXIT_CODE_COMMAND_NOT_FOUND);
         }
     }
 
     if (cmd_index == total_commands - 1) {
-        // Last command - check for output redirection
         if (setup_output_redirection(&cmd->out) == -1) {
             exit(EXIT_CODE_COMMAND_NOT_FOUND);
         }
     }
 
-    // Close all pipe file descriptors in child
     cleanup_pipes(pipes, total_commands - 1);
 
-    // Execute the command
     if (execvp(cmd->argv[0], cmd->argv) == -1) {
         perror(cmd->argv[0]);
         exit(EXIT_CODE_COMMAND_NOT_FOUND);
     }
 
-    return 0; // Never reached
+    return 0;
 }
 
-// Simplified external command execution (non-pipeline)
 static int exec_external(const Command *cmd) {
     if (cmd == NULL || cmd->argv == NULL || cmd->argv[0] == NULL) {
         return -1;
@@ -223,7 +206,6 @@ static int exec_external(const Command *cmd) {
         perror("mumsh: fork");
         return -1;
     } else if (pid == 0) {
-        // Child process
         if (setup_input_redirection(&cmd->in) == -1) {
             exit(EXIT_CODE_COMMAND_NOT_FOUND);
         }
@@ -237,9 +219,8 @@ static int exec_external(const Command *cmd) {
             exit(EXIT_CODE_COMMAND_NOT_FOUND);
         }
 
-        exit(1); // Never reached
+        exit(1);
     } else {
-        // Parent process
         int status = 0;
 
         if (!cmd->background) {
@@ -271,19 +252,21 @@ int exec_pipeline(const Pipeline *pipeline) {
         return exec_command(pipeline->commands[0]);
     }
 
-    // Multi-command pipeline
     int(*pipes)[2] = (int(*)[2])malloc((pipeline->count - 1) * sizeof(int[2]));
-    pid_t *pids = (pid_t *)malloc(pipeline->count * sizeof(pid_t));
-    int exit_status = 0;
-
-    if (pipes == NULL || pids == NULL) {
-        free(pipes);
-        free(pids);
+    if (pipes == NULL) {
         perror("mumsh: malloc");
         return -1;
     }
 
-    // Create all pipes
+    pid_t *pids = (pid_t *)malloc(pipeline->count * sizeof(pid_t));
+    if (pids == NULL) {
+        free(pipes);
+        perror("mumsh: malloc");
+        return -1;
+    }
+
+    int exit_status = 0;
+
     for (size_t i = 0; i < pipeline->count - 1; i++) {
         if (pipe(pipes[i]) == -1) {
             perror("mumsh: pipe");
@@ -294,7 +277,6 @@ int exec_pipeline(const Pipeline *pipeline) {
         }
     }
 
-    // Fork and execute each command
     for (size_t i = 0; i < pipeline->count; i++) {
         const Command *cmd = pipeline->commands[i];
 
@@ -317,16 +299,12 @@ int exec_pipeline(const Pipeline *pipeline) {
             return -1;
 
         } else if (pids[i] == 0) {
-            // Child process - use unified execution function
             execute_child_process(cmd, i, pipeline->count, pipes);
-            // Never returns
         }
     }
 
-    // Parent process - close all pipes
     cleanup_pipes(pipes, pipeline->count - 1);
 
-    // Wait for all children
     for (size_t i = 0; i < pipeline->count; i++) {
         int status = 0;
         if (waitpid(pids[i], &status, 0) == -1) {
@@ -334,7 +312,6 @@ int exec_pipeline(const Pipeline *pipeline) {
             continue;
         }
 
-        // Use the exit status of the last command
         if (i == pipeline->count - 1) {
             if (WIFEXITED(status)) {
                 exit_status = WEXITSTATUS(status);
