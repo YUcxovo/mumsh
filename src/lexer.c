@@ -119,11 +119,20 @@ token_t **lexer_tokenize(const char *line) {
                 count++;
                 p++;
             }
+        } else if (*p == '|') {
+            // Pipe
+            tokens[count] = create_token(TOK_PIPE, "|");
+            if (tokens[count] == NULL) {
+                lexer_free_tokens(tokens);
+                return NULL;
+            }
+            count++;
+            p++;
         } else {
             // Word
             const char *start = p;
             while (*p != '\0' && isspace((unsigned char)*p) == 0 &&
-                   *p != '<' && *p != '>') {
+                   *p != '<' && *p != '>' && *p != '|') {
                 p++;
             }
 

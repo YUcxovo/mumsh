@@ -11,6 +11,7 @@ typedef uint8_t token_type_t;
 #define TOK_REDIRECT_IN ((token_type_t)2)     // <
 #define TOK_REDIRECT_OUT ((token_type_t)3)    // >
 #define TOK_REDIRECT_APPEND ((token_type_t)4) // >>
+#define TOK_PIPE ((token_type_t)5)            // |
 
 typedef struct token {
     token_type_t type;
