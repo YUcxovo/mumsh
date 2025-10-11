@@ -14,28 +14,24 @@ int main(void) {
         fputs(MUMSH_PROMPT, stdout);
         fflush(stdout);
 
-        if (fgets(buf, sizeof buf, stdin) == NULL) {
-            puts("exit");
-            fflush(stdout);
-            break;
+        if (fgets(buf, sizeof(buf), stdin) == NULL) {
+            if (feof(stdin) != 0) {
+                puts("exit");
+                fflush(stdout);
+                break;
+            }
+            continue;
         }
 
-        // Handle input
-        size_t n = strlen(buf);
-        if (n > 0 && buf[n - 1] == '\n') {
-            buf[n - 1] = '\0';
-        } else {
-            int ch = 0;
-            do {
-                ch = getchar();
-            } while (ch != '\n' && ch != EOF);
+        size_t len = strlen(buf);
+        if (len > 0 && buf[len - 1] == '\n') {
+            buf[len - 1] = '\0';
         }
 
         if (strlen(buf) == 0) {
             continue;
         }
 
-        // Parse all input as pipeline (single command = pipeline with count=1)
         Pipeline *pipeline = parse_pipeline(buf);
         if (pipeline == NULL) {
             fprintf(stderr, "mumsh: command line parsing error\n");
