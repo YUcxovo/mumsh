@@ -1,4 +1,4 @@
-#include "lexer.h"
+#include "../include/lexer.h"
 
 #include <ctype.h>
 #include <stdint.h>
@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "util.h"
+#include "../include/util.h"
 
 #define INITIAL_TOKEN_CAPACITY 16
 #define MAX_TOKEN_LENGTH 4096
@@ -119,11 +119,20 @@ token_t **lexer_tokenize(const char *line) {
                 count++;
                 p++;
             }
+        } else if (*p == '|') {
+            // Pipe
+            tokens[count] = create_token(TOK_PIPE, "|");
+            if (tokens[count] == NULL) {
+                lexer_free_tokens(tokens);
+                return NULL;
+            }
+            count++;
+            p++;
         } else {
             // Word
             const char *start = p;
             while (*p != '\0' && isspace((unsigned char)*p) == 0 &&
-                   *p != '<' && *p != '>') {
+                   *p != '<' && *p != '>' && *p != '|') {
                 p++;
             }
 

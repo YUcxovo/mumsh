@@ -1,6 +1,7 @@
-#include "exec.h"
+#include "../include/exec.h"
 
 #include <fcntl.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -9,13 +10,22 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include "parser.h"
+#include "../include/parser.h"
 
 #define EXIT_CODE_MAX 255
 #define EXIT_CODE_COMMAND_NOT_FOUND 127
 #define EXIT_CODE_SIGNAL_BASE 128
 #define DECIMAL_BASE 10
 #define FILE_PERMISSIONS 0644
+
+static int setup_input_redirection(const Redirect *redirect);
+static int setup_output_redirection(const Redirect *redirect);
+static void setup_pipeline_io(size_t cmd_index, size_t total_commands, int (*pipes)[2]);
+static void cleanup_pipes(int (*pipes)[2], size_t pipe_count);
+static void cleanup_processes(pid_t *pids, size_t process_count);
+static int execute_child_process(const Command *cmd, size_t cmd_index,
+                                 size_t total_commands, int (*pipes)[2]);
+static int exec_external(const Command *cmd);
 
 static bool is_builtin_command(const char *cmd_name) {
     if (cmd_name == NULL) {
@@ -53,6 +63,138 @@ static int exec_builtin(const Command *cmd) {
     return -1;
 }
 
+int exec_command(const Command *cmd) {
+    if (cmd == NULL || cmd->argv == NULL || cmd->argv[0] == NULL) {
+        return -1;
+    }
+
+    if (is_builtin_command(cmd->argv[0])) {
+        return exec_builtin(cmd);
+    }
+
+    return exec_external(cmd);
+}
+
+static int setup_input_redirection(const Redirect *redirect) {
+    if (redirect == NULL || redirect->type != RD_IN) {
+        return 0;
+    }
+
+    int in_fd = open(redirect->path, O_RDONLY);
+    if (in_fd == -1) {
+        perror(redirect->path);
+        return -1;
+    }
+
+    if (dup2(in_fd, STDIN_FILENO) == -1) {
+        perror("mumsh: dup2 stdin");
+        close(in_fd);
+        return -1;
+    }
+
+    close(in_fd);
+    return 0;
+}
+
+static int setup_output_redirection(const Redirect *redirect) {
+    if (redirect == NULL || redirect->type == RD_NONE) {
+        return 0;
+    }
+
+    int flags = O_WRONLY | O_CREAT;
+    if (redirect->type == RD_OUT_TRUNC) {
+        flags |= O_TRUNC;
+    } else if (redirect->type == RD_OUT_APPEND) {
+        flags |= O_APPEND;
+    } else {
+        return 0;
+    }
+
+    int out_fd = open(redirect->path, flags, FILE_PERMISSIONS);
+    if (out_fd == -1) {
+        perror(redirect->path);
+        return -1;
+    }
+
+    if (dup2(out_fd, STDOUT_FILENO) == -1) {
+        perror("mumsh: dup2 stdout");
+        close(out_fd);
+        return -1;
+    }
+
+    close(out_fd);
+    return 0;
+}
+
+static void setup_pipeline_io(size_t cmd_index, size_t total_commands, int (*pipes)[2]) {
+    if (cmd_index > 0) {
+        if (dup2(pipes[cmd_index - 1][0], STDIN_FILENO) == -1) {
+            perror("mumsh: dup2 stdin");
+            exit(EXIT_CODE_COMMAND_NOT_FOUND);
+        }
+    }
+
+    if (cmd_index < total_commands - 1) {
+        if (dup2(pipes[cmd_index][1], STDOUT_FILENO) == -1) {
+            perror("mumsh: dup2 stdout");
+            exit(EXIT_CODE_COMMAND_NOT_FOUND);
+        }
+    }
+}
+
+static void cleanup_pipes(int (*pipes)[2], size_t pipe_count) {
+    if (pipes == NULL) {
+        return;
+    }
+
+    for (size_t i = 0; i < pipe_count; i++) {
+        close(pipes[i][0]);
+        close(pipes[i][1]);
+    }
+}
+
+static void cleanup_processes(pid_t *pids, size_t process_count) {
+    if (pids == NULL) {
+        return;
+    }
+
+    for (size_t i = 0; i < process_count; i++) {
+        if (pids[i] > 0) {
+            kill(pids[i], SIGTERM);
+        }
+    }
+}
+
+static int execute_child_process(const Command *cmd, size_t cmd_index,
+                                 size_t total_commands, int (*pipes)[2]) {
+    if (cmd == NULL || cmd->argv == NULL || cmd->argv[0] == NULL) {
+        exit(EXIT_CODE_COMMAND_NOT_FOUND);
+    }
+
+    setup_pipeline_io(cmd_index, total_commands, pipes);
+
+    if (cmd_index == 0) {
+        if (setup_input_redirection(&cmd->in) == -1) {
+            exit(EXIT_CODE_COMMAND_NOT_FOUND);
+        }
+    }
+
+    if (cmd_index == total_commands - 1) {
+        if (setup_output_redirection(&cmd->out) == -1) {
+            exit(EXIT_CODE_COMMAND_NOT_FOUND);
+        }
+    }
+
+    cleanup_pipes(pipes, total_commands - 1);
+
+    if (execvp(cmd->argv[0], cmd->argv) == -1) {
+        perror(cmd->argv[0]);
+        exit(EXIT_CODE_COMMAND_NOT_FOUND);
+    }
+
+    return 0;
+}
+
 static int exec_external(const Command *cmd) {
     if (cmd == NULL || cmd->argv == NULL || cmd->argv[0] == NULL) {
         return -1;
@@ -64,53 +206,12 @@ static int exec_external(const Command *cmd) {
         perror("mumsh: fork");
         return -1;
     } else if (pid == 0) {
-        if (cmd->in.type == RD_IN) {
-            // Input
-            int in_fd = open(cmd->in.path, O_RDONLY);
-            if (in_fd == -1) {
-                perror(cmd->in.path);
-                exit(EXIT_CODE_COMMAND_NOT_FOUND);
-            }
-
-            if (dup2(in_fd, STDIN_FILENO) == -1) {
-                perror("mumsh: dup2 stdin");
-                close(in_fd);
-                exit(EXIT_CODE_COMMAND_NOT_FOUND);
-            }
-
-            close(in_fd);
+        if (setup_input_redirection(&cmd->in) == -1) {
+            exit(EXIT_CODE_COMMAND_NOT_FOUND);
         }
 
-        if (cmd->out.type == RD_OUT_TRUNC) {
-            // Output
-            int out_fd = open(cmd->out.path, O_WRONLY | O_CREAT | O_TRUNC, FILE_PERMISSIONS);
-            if (out_fd == -1) {
-                perror(cmd->out.path);
-                exit(EXIT_CODE_COMMAND_NOT_FOUND);
-            }
-
-            if (dup2(out_fd, STDOUT_FILENO) == -1) {
-                perror("mumsh: dup2 stdout");
-                close(out_fd);
-                exit(EXIT_CODE_COMMAND_NOT_FOUND);
-            }
-
-            close(out_fd);
-        } else if (cmd->out.type == RD_OUT_APPEND) {
-            // Append
-            int out_fd = open(cmd->out.path, O_WRONLY | O_CREAT | O_APPEND, FILE_PERMISSIONS);
-            if (out_fd == -1) {
-                perror(cmd->out.path);
-                exit(EXIT_CODE_COMMAND_NOT_FOUND);
-            }
-
-            if (dup2(out_fd, STDOUT_FILENO) == -1) {
-                perror("mumsh: dup2 stdout");
-                close(out_fd);
-                exit(EXIT_CODE_COMMAND_NOT_FOUND);
-            }
-
-            close(out_fd);
+        if (setup_output_redirection(&cmd->out) == -1) {
+            exit(EXIT_CODE_COMMAND_NOT_FOUND);
         }
 
         if (execvp(cmd->argv[0], cmd->argv) == -1) {
@@ -119,7 +220,6 @@ static int exec_external(const Command *cmd) {
         }
 
         exit(1);
-
     } else {
         int status = 0;
 
@@ -143,14 +243,85 @@ static int exec_external(const Command *cmd) {
     return -1;
 }
 
-int exec_command(const Command *cmd) {
-    if (cmd == NULL || cmd->argv == NULL || cmd->argv[0] == NULL) {
+int exec_pipeline(const Pipeline *pipeline) {
+    if (pipeline == NULL || pipeline->commands == NULL || pipeline->count == 0) {
         return -1;
     }
 
-    if (is_builtin_command(cmd->argv[0])) {
-        return exec_builtin(cmd);
+    if (pipeline->count == 1) {
+        return exec_command(pipeline->commands[0]);
     }
 
-    return exec_external(cmd);
+    int(*pipes)[2] = (int(*)[2])malloc((pipeline->count - 1) * sizeof(int[2]));
+    if (pipes == NULL) {
+        perror("mumsh: malloc");
+        return -1;
+    }
+
+    pid_t *pids = (pid_t *)malloc(pipeline->count * sizeof(pid_t));
+    if (pids == NULL) {
+        free(pipes);
+        perror("mumsh: malloc");
+        return -1;
+    }
+
+    int exit_status = 0;
+
+    for (size_t i = 0; i < pipeline->count - 1; i++) {
+        if (pipe(pipes[i]) == -1) {
+            perror("mumsh: pipe");
+            cleanup_pipes(pipes, i); // Clean up already created pipes
+            free(pipes);
+            free(pids);
+            return -1;
+        }
+    }
+
+    for (size_t i = 0; i < pipeline->count; i++) {
+        const Command *cmd = pipeline->commands[i];
+
+        if (cmd == NULL || cmd->argv == NULL || cmd->argv[0] == NULL) {
+            cleanup_pipes(pipes, pipeline->count - 1);
+            cleanup_processes(pids, i);
+            free(pipes);
+            free(pids);
+            return -1;
+        }
+
+        pids[i] = fork();
+
+        if (pids[i] == -1) {
+            perror("mumsh: fork");
+            cleanup_pipes(pipes, pipeline->count - 1);
+            cleanup_processes(pids, i);
+            free(pipes);
+            free(pids);
+            return -1;
+
+        } else if (pids[i] == 0) {
+            execute_child_process(cmd, i, pipeline->count, pipes);
+        }
+    }
+
+    cleanup_pipes(pipes, pipeline->count - 1);
+
+    for (size_t i = 0; i < pipeline->count; i++) {
+        int status = 0;
+        if (waitpid(pids[i], &status, 0) == -1) {
+            perror("mumsh: waitpid");
+            continue;
+        }
+
+        if (i == pipeline->count - 1) {
+            if (WIFEXITED(status)) {
+                exit_status = WEXITSTATUS(status);
+            } else if (WIFSIGNALED(status)) {
+                exit_status = EXIT_CODE_SIGNAL_BASE + WTERMSIG(status);
+            }
+        }
+    }
+
+    free(pipes);
+    free(pids);
+    return exit_status;
 }

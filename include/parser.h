@@ -1,11 +1,11 @@
-#ifndef MUMSH_PARSER_H
-#define MUMSH_PARSER_H
+#ifndef INCLUDE_PARSER_H_
+#define INCLUDE_PARSER_H_
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-#include "lexer.h"
+#include "../include/lexer.h"
 
 typedef uint8_t redirect_type_t;
 // Redirection type value macros
@@ -26,10 +26,20 @@ typedef struct Command {
     bool background;
 } Command;
 
-Command *parse_line(const char *line);
+typedef struct Pipeline {
+    Command **commands;
+    size_t count;
+    size_t capacity;
+} Pipeline;
 
 Command *parse_tokens(token_t **tokens);
 
+Pipeline *parse_pipeline(const char *line);
+
+Pipeline *parse_pipeline_tokens(token_t **tokens);
+
 void free_command(Command *cmd);
 
-#endif // MUMSH_PARSER_H
+void free_pipeline(Pipeline *pipeline);
+
+#endif // INCLUDE_PARSER_H_

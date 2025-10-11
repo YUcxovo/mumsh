@@ -1,10 +1,8 @@
-#ifndef MUMSH_EXEC_H
-#define MUMSH_EXEC_H
+#ifndef INCLUDE_EXEC_H_
+#define INCLUDE_EXEC_H_
 
-#include <stdbool.h>
+#include "../include/parser.h"
 
-#include "parser.h"
+int exec_pipeline(const Pipeline *pipeline);
 
-int exec_command(const Command *cmd);
-
-#endif // MUMSH_EXEC_H
+#endif // INCLUDE_EXEC_H_

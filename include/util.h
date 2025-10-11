@@ -1,5 +1,5 @@
-#ifndef MUMSH_UTIL_H
-#define MUMSH_UTIL_H
+#ifndef INCLUDE_UTIL_H_
+#define INCLUDE_UTIL_H_
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,4 +18,4 @@ static inline char *xstrdup(const char *s) {
     return p;
 }
 
-#endif // MUMSH_UTIL_H
+#endif // INCLUDE_UTIL_H_
