@@ -280,7 +280,6 @@ Pipeline *parse_pipeline_tokens(token_t **tokens) {
         return NULL;
     }
 
-    // Check if the last token was a pipe (incomplete pipeline)
     size_t total_tokens = 0;
     while (tokens[total_tokens] != NULL) {
         total_tokens++;
