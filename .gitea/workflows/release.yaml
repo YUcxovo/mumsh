@@ -16,5 +16,5 @@ jobs:
         uses: actions/checkout@focs
       - name: Run joj3
         run: |
-          sudo -E -u tt joj3 -conf-root /home/tt/.config/joj/p1 -tag "${{ github.ref_name }}"          
+          sudo -E -u tt joj3 -conf-root /home/tt/.config/joj/projects/p1/release -tag "${{ github.ref_name }}"          
 
