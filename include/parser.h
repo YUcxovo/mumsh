@@ -26,10 +26,22 @@ typedef struct Command {
     bool background;
 } Command;
 
+typedef struct Pipeline {
+    Command **commands;
+    size_t count;
+    size_t capacity;
+} Pipeline;
+
 Command *parse_line(const char *line);
 
 Command *parse_tokens(token_t **tokens);
 
+Pipeline *parse_pipeline(const char *line);
+
+Pipeline *parse_pipeline_tokens(token_t **tokens);
+
 void free_command(Command *cmd);
+
+void free_pipeline(Pipeline *pipeline);
 
 #endif // MUMSH_PARSER_H
