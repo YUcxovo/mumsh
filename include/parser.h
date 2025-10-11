@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "../include/lexer.h"
+#include "./lexer.h"
 
 typedef uint8_t redirect_type_t;
 // Redirection type value macros
