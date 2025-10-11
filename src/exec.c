@@ -167,6 +167,14 @@ int exec_command(const Command *cmd) {
     }
 
     if (is_builtin_command(cmd->argv[0])) {
+        if (strcmp(cmd->argv[0], "cd") == 0) {
+            if (cmd->in.type != RD_NONE || cmd->out.type != RD_NONE) {
+                fprintf(stderr, "mumsh: cd: redirection not supported\n");
+                return 1;
+            }
+            return exec_builtin(cmd);
+        }
+
         if (cmd->in.type != RD_NONE || cmd->out.type != RD_NONE) {
             return exec_external_builtin(cmd);
         }
