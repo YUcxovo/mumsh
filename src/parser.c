@@ -9,21 +9,6 @@
 #define INITIAL_ARGV_CAPACITY 16
 #define INITIAL_PIPELINE_CAPACITY 4
 
-Command *parse_line(const char *line) {
-    if (line == NULL) {
-        return NULL;
-    }
-
-    token_t **tokens = lexer_tokenize(line);
-    if (tokens == NULL) {
-        return NULL;
-    }
-
-    Command *cmd = parse_tokens(tokens);
-    lexer_free_tokens(tokens);
-    return cmd;
-}
-
 static char **expand_argv_array(char **argv, size_t *capacity) {
     size_t old_capacity = *capacity;
     size_t new_capacity = old_capacity * 2;

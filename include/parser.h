@@ -32,8 +32,6 @@ typedef struct Pipeline {
     size_t capacity;
 } Pipeline;
 
-Command *parse_line(const char *line);
-
 Command *parse_tokens(token_t **tokens);
 
 Pipeline *parse_pipeline(const char *line);

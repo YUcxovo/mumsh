@@ -35,15 +35,15 @@ int main(void) {
             continue;
         }
 
-        Command *cmd = parse_line(buf);
-        if (cmd == NULL) {
+        // Parse all input as pipeline (single command = pipeline with count=1)
+        Pipeline *pipeline = parse_pipeline(buf);
+        if (pipeline == NULL) {
             fprintf(stderr, "mumsh: command line parsing error\n");
             continue;
         }
 
-        int exit_code = exec_command(cmd);
-
-        free_command(cmd);
+        int exit_code = exec_pipeline(pipeline);
+        free_pipeline(pipeline);
 
         (void)exit_code;
     }
