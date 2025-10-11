@@ -1,5 +1,5 @@
-#ifndef MUMSH_LEXER_H
-#define MUMSH_LEXER_H
+#ifndef INCLUDE_LEXER_H_
+#define INCLUDE_LEXER_H_
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -22,4 +22,4 @@ token_t **lexer_tokenize(const char *line);
 
 void lexer_free_tokens(token_t **tokens);
 
-#endif // MUMSH_LEXER_H
+#endif // INCLUDE_LEXER_H_

@@ -1,11 +1,11 @@
-#ifndef MUMSH_PARSER_H
-#define MUMSH_PARSER_H
+#ifndef INCLUDE_PARSER_H_
+#define INCLUDE_PARSER_H_
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-#include "lexer.h"
+#include "../include/lexer.h"
 
 typedef uint8_t redirect_type_t;
 // Redirection type value macros
@@ -42,4 +42,4 @@ void free_command(Command *cmd);
 
 void free_pipeline(Pipeline *pipeline);
 
-#endif // MUMSH_PARSER_H
+#endif // INCLUDE_PARSER_H_

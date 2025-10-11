@@ -3,9 +3,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "exec.h"
-#include "mumsh.h"
-#include "parser.h"
+#include "../include/exec.h"
+#include "../include/mumsh.h"
+#include "../include/parser.h"
 
 int main(void) {
     char buf[MUMSH_MAX_LINE + 2];

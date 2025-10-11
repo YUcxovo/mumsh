@@ -1,4 +1,4 @@
-#include "exec.h"
+#include "../include/exec.h"
 
 #include <fcntl.h>
 #include <signal.h>
@@ -10,7 +10,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include "parser.h"
+#include "../include/parser.h"
 
 #define EXIT_CODE_MAX 255
 #define EXIT_CODE_COMMAND_NOT_FOUND 127

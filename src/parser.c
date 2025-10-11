@@ -1,10 +1,10 @@
-#include "parser.h"
+#include "../include/parser.h"
 
 #include <stdlib.h>
 #include <string.h>
 
-#include "lexer.h"
-#include "util.h"
+#include "../include/lexer.h"
+#include "../include/util.h"
 
 #define INITIAL_ARGV_CAPACITY 16
 #define INITIAL_PIPELINE_CAPACITY 4

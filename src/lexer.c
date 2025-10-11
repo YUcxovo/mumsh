@@ -1,4 +1,4 @@
-#include "lexer.h"
+#include "../include/lexer.h"
 
 #include <ctype.h>
 #include <stdint.h>
@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "util.h"
+#include "../include/util.h"
 
 #define INITIAL_TOKEN_CAPACITY 16
 #define MAX_TOKEN_LENGTH 4096
