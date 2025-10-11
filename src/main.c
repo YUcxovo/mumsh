@@ -6,9 +6,12 @@
 #include "../include/exec.h"
 #include "../include/mumsh.h"
 #include "../include/parser.h"
+#include "../include/signal.h"
 
 int main(void) {
     char buf[MUMSH_MAX_LINE + 2];
+
+    init_sig();
 
     while (true) {
         fputs(MUMSH_PROMPT, stdout);

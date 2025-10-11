@@ -11,6 +11,7 @@
 #include "../include/builtin.h"
 #include "../include/parser.h"
 #include "../include/redirect.h"
+#include "../include/signal.h"
 
 #define EXIT_CODE_COMMAND_NOT_FOUND 127
 #define EXIT_CODE_SIGNAL_BASE 128
@@ -71,6 +72,8 @@ static int execute_child_process(const Command *cmd, size_t cmd_index,
         exit(EXIT_CODE_COMMAND_NOT_FOUND);
     }
 
+    reset_sig();
+
     setup_pipeline_io(cmd_index, total_commands, pipes);
 
     if (cmd_index == 0) {
@@ -107,6 +110,8 @@ static int exec_with_fork(const Command *cmd, child_exec_fn_t child_exec_fn) {
         perror("mumsh: fork");
         return -1;
     } else if (pid == 0) {
+        reset_sig();
+
         if (setup_input_redirection(&cmd->in) == -1) {
             exit(EXIT_CODE_COMMAND_NOT_FOUND);
         }
@@ -123,7 +128,7 @@ static int exec_with_fork(const Command *cmd, child_exec_fn_t child_exec_fn) {
 
         if (!cmd->background) {
             if (waitpid(pid, &status, 0) == -1) {
-                perror("mumsh: waitpid");
+                // perror("mumsh: waitpid");
                 return -1;
             }
 
@@ -249,7 +254,7 @@ int exec_pipeline(const Pipeline *pipeline) {
     for (size_t i = 0; i < pipeline->count; i++) {
         int status = 0;
         if (waitpid(pids[i], &status, 0) == -1) {
-            perror("mumsh: waitpid");
+            // perror("mumsh: waitpid");
             continue;
         }
 
