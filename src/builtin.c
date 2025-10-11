@@ -66,28 +66,23 @@ int exec_builtin(const Command *cmd) {
         const char *path = cmd->argv[1];
         char current_cwd[MAX_PATH_LEN];
 
-        // Check for too many arguments
         if (cmd->argv[1] != NULL && cmd->argv[2] != NULL) {
             fprintf(stderr, "mumsh: cd: too many arguments\n");
             return 1;
         }
 
-        // Get current working directory before changing
         if (getcwd(current_cwd, sizeof(current_cwd)) == NULL) {
             perror("mumsh: cd");
             return 1;
         }
 
-        // Handle different cd arguments
         if (path == NULL || path[0] == '\0' || strcmp(path, "~") == 0) {
-            // cd or cd ~ - go to home directory
             path = getenv("HOME");
             if (path == NULL) {
                 fprintf(stderr, "mumsh: cd: HOME not set\n");
                 return 1;
             }
         } else if (strcmp(path, "-") == 0) {
-            // cd - - go to previous directory
             if (prev_cwd[0] == '\0') {
                 fprintf(stderr, "mumsh: cd: OLDPWD not set\n");
                 return 1;
@@ -95,17 +90,14 @@ int exec_builtin(const Command *cmd) {
             path = prev_cwd;
         }
 
-        // Change directory
         if (chdir(path) == -1) {
             perror("mumsh: cd");
             return 1;
         }
 
-        // Save current directory as previous for next cd -
         strncpy(prev_cwd, current_cwd, sizeof(prev_cwd) - 1);
         prev_cwd[sizeof(prev_cwd) - 1] = '\0';
 
-        // Print new directory for cd -
         if (cmd->argv[1] != NULL && strcmp(cmd->argv[1], "-") == 0) {
             char *new_cwd = getcwd(NULL, 0);
             if (new_cwd != NULL) {
