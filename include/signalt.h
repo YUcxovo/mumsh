@@ -1,5 +1,5 @@
-#ifndef INCLUDE_SIGNAL_H_
-#define INCLUDE_SIGNAL_H_
+#ifndef INCLUDE_SIGNALT_H_
+#define INCLUDE_SIGNALT_H_
 
 void handle_sigint(int sig);
 

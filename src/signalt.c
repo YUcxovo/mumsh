@@ -1,8 +1,4 @@
-#ifndef _POSIX_C_SOURCE
-#define _POSIX_C_SOURCE 200809L
-#endif
-
-#include "../include/signal.h"
+#include "../include/signalt.h"
 
 #include <signal.h>
 #include <stdio.h>
