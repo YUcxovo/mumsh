@@ -7,4 +7,4 @@ void init_sig(void);
 
 void reset_sig(void);
 
-#endif // INCLUDE_SIGNAL_H_
+#endif // INCLUDE_SIGNALT_H_
