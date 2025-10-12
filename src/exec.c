@@ -20,7 +20,6 @@ typedef void (*child_exec_fn_t)(const Command *cmd);
 
 static void setup_pipeline_io(size_t cmd_index, size_t total_commands, int (*pipes)[2]);
 static void cleanup_pipes(int (*pipes)[2], size_t pipe_count);
-static void cleanup_processes(pid_t *pids, size_t process_count);
 static int execute_child_process(const Command *cmd, size_t cmd_index,
                                  size_t total_commands, int (*pipes)[2]);
 static int exec_with_fork(const Command *cmd, child_exec_fn_t child_exec_fn);
@@ -52,11 +51,6 @@ static void cleanup_pipes(int (*pipes)[2], size_t pipe_count) {
         close(pipes[i][0]);
         close(pipes[i][1]);
     }
-}
-
-static void cleanup_processes(pid_t *pids, size_t process_count) {
-    (void)pids;
-    (void)process_count;
 }
 
 static int execute_child_process(const Command *cmd, size_t cmd_index,
@@ -223,7 +217,6 @@ int exec_pipeline(const Pipeline *pipeline) {
 
         if (cmd == NULL || cmd->argv == NULL || cmd->argv[0] == NULL) {
             cleanup_pipes(pipes, pipeline->count - 1);
-            cleanup_processes(pids, i);
             free(pipes);
             free(pids);
             return -1;
@@ -234,7 +227,6 @@ int exec_pipeline(const Pipeline *pipeline) {
         if (pids[i] == -1) {
             perror("mumsh: fork");
             cleanup_pipes(pipes, pipeline->count - 1);
-            cleanup_processes(pids, i);
             free(pipes);
             free(pids);
             return -1;
