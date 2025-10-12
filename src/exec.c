@@ -11,7 +11,7 @@
 #include "../include/builtin.h"
 #include "../include/parser.h"
 #include "../include/redirect.h"
-#include "../include/signal.h"
+#include "../include/signalt.h"
 
 #define EXIT_CODE_COMMAND_NOT_FOUND 127
 #define EXIT_CODE_SIGNAL_BASE 128
