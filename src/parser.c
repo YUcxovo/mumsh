@@ -16,12 +16,10 @@ static char **expand_argv_array(char **argv, size_t *capacity) {
     if (new_capacity < old_capacity) {
         return NULL;
     }
-
     char **new_argv = (char **)realloc((void *)argv, new_capacity * sizeof(char *));
     if (new_argv == NULL) {
         return NULL;
     }
-
     for (size_t i = old_capacity; i < new_capacity; i++) {
         new_argv[i] = NULL;
     }
@@ -42,11 +40,9 @@ static Command **expand_pipeline_array(Command **commands, size_t *capacity) {
     if (new_commands == NULL) {
         return NULL;
     }
-
     for (size_t i = old_capacity; i < new_capacity; i++) {
         new_commands[i] = NULL;
     }
-
     *capacity = new_capacity;
     return new_commands;
 }
@@ -74,7 +70,6 @@ Command *parse_tokens(token_t **tokens) {
         free(cmd);
         return NULL;
     }
-
     for (size_t i = 0; i < argv_capacity; i++) {
         cmd->argv[i] = NULL;
     }
@@ -86,7 +81,6 @@ Command *parse_tokens(token_t **tokens) {
         const token_t *token = tokens[token_index];
 
         if (token->type == TOK_WORD) {
-            // Word
             if (argc >= argv_capacity - 1) {
                 char **new_argv = expand_argv_array(cmd->argv, &argv_capacity);
                 if (new_argv == NULL) {
@@ -104,7 +98,6 @@ Command *parse_tokens(token_t **tokens) {
             argc++;
 
         } else if (token->type == TOK_REDIRECT_IN) {
-            // Input
             token_index++;
             if (tokens[token_index] == NULL || tokens[token_index]->type != TOK_WORD) {
                 free_command(cmd);
@@ -119,7 +112,6 @@ Command *parse_tokens(token_t **tokens) {
             }
 
         } else if (token->type == TOK_REDIRECT_OUT) {
-            // Output
             token_index++;
             if (tokens[token_index] == NULL || tokens[token_index]->type != TOK_WORD) {
                 free_command(cmd);
@@ -134,7 +126,6 @@ Command *parse_tokens(token_t **tokens) {
             }
 
         } else if (token->type == TOK_REDIRECT_APPEND) {
-            // Append
             token_index++;
             if (tokens[token_index] == NULL || tokens[token_index]->type != TOK_WORD) {
                 free_command(cmd);
@@ -158,7 +149,6 @@ Command *parse_tokens(token_t **tokens) {
     }
 
     cmd->argv[argc] = NULL;
-
     return cmd;
 }
 
@@ -218,7 +208,6 @@ Pipeline *parse_pipeline_tokens(token_t **tokens) {
         free(pipeline);
         return NULL;
     }
-
     for (size_t i = 0; i < pipeline->capacity; i++) {
         pipeline->commands[i] = NULL;
     }
@@ -242,7 +231,6 @@ Pipeline *parse_pipeline_tokens(token_t **tokens) {
             free_pipeline(pipeline);
             return NULL;
         }
-
         for (size_t i = 0; i < cmd_token_num; i++) {
             cmd_tokens[i] = tokens[token_start + i];
         }
