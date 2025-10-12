@@ -55,15 +55,8 @@ static void cleanup_pipes(int (*pipes)[2], size_t pipe_count) {
 }
 
 static void cleanup_processes(pid_t *pids, size_t process_count) {
-    if (pids == NULL) {
-        return;
-    }
-
-    for (size_t i = 0; i < process_count; i++) {
-        if (pids[i] > 0) {
-            kill(pids[i], SIGTERM);
-        }
-    }
+    (void)pids;
+    (void)process_count;
 }
 
 static int execute_child_process(const Command *cmd, size_t cmd_index,
@@ -76,6 +69,8 @@ static int execute_child_process(const Command *cmd, size_t cmd_index,
 
     setup_pipeline_io(cmd_index, total_commands, pipes);
 
+    cleanup_pipes(pipes, total_commands - 1);
+
     if (cmd_index == 0) {
         if (setup_input_redirection(&cmd->in) == -1) {
             exit(EXIT_CODE_COMMAND_NOT_FOUND);
@@ -87,8 +82,6 @@ static int execute_child_process(const Command *cmd, size_t cmd_index,
             exit(EXIT_CODE_COMMAND_NOT_FOUND);
         }
     }
-
-    cleanup_pipes(pipes, total_commands - 1);
 
     if (is_builtin_command(cmd->argv[0])) {
         exec_builtin_child(cmd);
@@ -223,6 +216,8 @@ int exec_pipeline(const Pipeline *pipeline) {
         }
     }
 
+    int prev_read_fd = -1;
+
     for (size_t i = 0; i < pipeline->count; i++) {
         const Command *cmd = pipeline->commands[i];
 
@@ -246,10 +241,21 @@ int exec_pipeline(const Pipeline *pipeline) {
 
         } else if (pids[i] == 0) {
             execute_child_process(cmd, i, pipeline->count, pipes);
+        } else {
+            if (prev_read_fd != -1) {
+                close(prev_read_fd);
+            }
+
+            if (i < pipeline->count - 1) {
+                prev_read_fd = pipes[i][0];
+                close(pipes[i][1]);
+            }
         }
     }
 
-    cleanup_pipes(pipes, pipeline->count - 1);
+    if (prev_read_fd != -1) {
+        close(prev_read_fd);
+    }
 
     for (size_t i = 0; i < pipeline->count; i++) {
         int status = 0;
