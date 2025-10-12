@@ -185,16 +185,16 @@ int exec_pipeline(const Pipeline *pipeline) {
         return exec_command(pipeline->commands[0]);
     }
 
-    int(*pipes)[2] = (int(*)[2])malloc((pipeline->count - 1) * sizeof(int[2]));
+    int(*pipes)[2] = (int(*)[2])calloc(pipeline->count - 1, sizeof(int[2]));
     if (pipes == NULL) {
-        perror("mumsh: malloc");
+        perror("mumsh: calloc");
         return -1;
     }
 
-    pid_t *pids = (pid_t *)malloc(pipeline->count * sizeof(pid_t));
+    pid_t *pids = (pid_t *)calloc(pipeline->count, sizeof(pid_t));
     if (pids == NULL) {
         free(pipes);
-        perror("mumsh: malloc");
+        perror("mumsh: calloc");
         return -1;
     }
 

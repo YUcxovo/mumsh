@@ -13,7 +13,7 @@
 #define MAX_TOKEN_CAPACITY (SIZE_MAX / sizeof(token_t *) / 2)
 
 static token_t *create_token(token_type_t type, const char *text) {
-    token_t *tok = (token_t *)malloc(sizeof(token_t));
+    token_t *tok = (token_t *)calloc(1, sizeof(token_t));
     if (tok == NULL) {
         return NULL;
     }
@@ -61,13 +61,9 @@ token_t **lexer_tokenize(const char *line) {
     }
 
     size_t capacity = INITIAL_TOKEN_CAPACITY;
-    token_t **tokens = (token_t **)malloc(capacity * sizeof(token_t *));
+    token_t **tokens = (token_t **)calloc(capacity, sizeof(token_t *));
     if (tokens == NULL) {
         return NULL;
-    }
-
-    for (size_t i = 0; i < capacity; i++) {
-        tokens[i] = NULL;
     }
 
     size_t count = 0;
@@ -143,14 +139,13 @@ token_t **lexer_tokenize(const char *line) {
                 return NULL;
             }
 
-            char *word = (char *)malloc(len + 1);
+            char *word = (char *)calloc(len + 1, sizeof(char));
             if (word == NULL) {
                 lexer_free_tokens(tokens);
                 return NULL;
             }
 
             (void)strncpy(word, start, len);
-            word[len] = '\0';
 
             tokens[count] = create_token(TOK_WORD, word);
             free(word);

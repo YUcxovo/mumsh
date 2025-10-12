@@ -10,7 +10,7 @@ static inline char *xstrdup(const char *s) {
         return NULL;
     }
     size_t n = strlen(s) + 1;
-    char *p = (char *)malloc(n);
+    char *p = (char *)calloc(n, sizeof(char));
     if (p == NULL) {
         return NULL;
     }

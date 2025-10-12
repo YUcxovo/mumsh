@@ -52,26 +52,16 @@ Command *parse_tokens(token_t **tokens) {
         return NULL;
     }
 
-    Command *cmd = (Command *)malloc(sizeof(Command));
+    Command *cmd = (Command *)calloc(1, sizeof(Command));
     if (cmd == NULL) {
         return NULL;
     }
 
-    cmd->argv = NULL;
-    cmd->in.type = RD_NONE;
-    cmd->in.path = NULL;
-    cmd->out.type = RD_NONE;
-    cmd->out.path = NULL;
-    cmd->background = false;
-
     size_t argv_capacity = INITIAL_ARGV_CAPACITY;
-    cmd->argv = (char **)malloc(argv_capacity * sizeof(char *));
+    cmd->argv = (char **)calloc(argv_capacity, sizeof(char *));
     if (cmd->argv == NULL) {
         free(cmd);
         return NULL;
-    }
-    for (size_t i = 0; i < argv_capacity; i++) {
-        cmd->argv[i] = NULL;
     }
 
     size_t argc = 0;
@@ -194,22 +184,17 @@ Pipeline *parse_pipeline_tokens(token_t **tokens) {
         return NULL;
     }
 
-    Pipeline *pipeline = (Pipeline *)malloc(sizeof(Pipeline));
+    Pipeline *pipeline = (Pipeline *)calloc(1, sizeof(Pipeline));
     if (pipeline == NULL) {
         return NULL;
     }
 
-    pipeline->commands = NULL;
-    pipeline->count = 0;
     pipeline->capacity = INITIAL_PIPELINE_CAPACITY;
 
-    pipeline->commands = (Command **)malloc(pipeline->capacity * sizeof(Command *));
+    pipeline->commands = (Command **)calloc(pipeline->capacity, sizeof(Command *));
     if (pipeline->commands == NULL) {
         free(pipeline);
         return NULL;
-    }
-    for (size_t i = 0; i < pipeline->capacity; i++) {
-        pipeline->commands[i] = NULL;
     }
 
     size_t token_start = 0;
@@ -226,7 +211,7 @@ Pipeline *parse_pipeline_tokens(token_t **tokens) {
             return NULL;
         }
 
-        token_t **cmd_tokens = (token_t **)malloc((cmd_token_num + 1) * sizeof(token_t *));
+        token_t **cmd_tokens = (token_t **)calloc(cmd_token_num + 1, sizeof(token_t *));
         if (cmd_tokens == NULL) {
             free_pipeline(pipeline);
             return NULL;
@@ -234,7 +219,6 @@ Pipeline *parse_pipeline_tokens(token_t **tokens) {
         for (size_t i = 0; i < cmd_token_num; i++) {
             cmd_tokens[i] = tokens[token_start + i];
         }
-        cmd_tokens[cmd_token_num] = NULL;
 
         Command *cmd = parse_tokens(cmd_tokens);
         free((void *)cmd_tokens);
