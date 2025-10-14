@@ -1,5 +1,6 @@
 #include "../include/exec.h"
 
+#include <errno.h>
 #include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -152,7 +153,11 @@ static void exec_builtin_child(const Command *cmd) {
 
 static void exec_external_child(const Command *cmd) {
     if (execvp(cmd->argv[0], cmd->argv) == -1) {
-        perror(cmd->argv[0]);
+        if (errno == ENOENT) {
+            fprintf(stderr, "%s: command not found\n", cmd->argv[0]);
+        } else {
+            perror(cmd->argv[0]);
+        }
         exit(EXIT_CODE_COMMAND_NOT_FOUND);
     }
 }

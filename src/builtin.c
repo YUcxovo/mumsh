@@ -91,7 +91,7 @@ int exec_builtin(const Command *cmd) {
         }
 
         if (chdir(path) == -1) {
-            perror("mumsh: cd");
+            perror(cmd->argv[1]);
             return 1;
         }
 
