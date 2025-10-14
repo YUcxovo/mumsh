@@ -109,6 +109,11 @@ Command *parse_tokens(token_t **tokens) {
             }
 
             if (token->type == TOK_REDIRECT_IN) {
+                if (cmd->in.type != RD_NONE) {
+                    fprintf(stderr, "error: duplicated input redirection\n");
+                    free_command(cmd);
+                    return NULL;
+                }
 
                 cmd->in.type = RD_IN;
                 cmd->in.path = xstrdup(tokens[token_index]->text);
@@ -118,6 +123,11 @@ Command *parse_tokens(token_t **tokens) {
                 }
 
             } else if (token->type == TOK_REDIRECT_OUT) {
+                if (cmd->out.type != RD_NONE) {
+                    fprintf(stderr, "error: duplicated output redirection\n");
+                    free_command(cmd);
+                    return NULL;
+                }
 
                 cmd->out.type = RD_OUT_TRUNC;
                 cmd->out.path = xstrdup(tokens[token_index]->text);
@@ -127,6 +137,11 @@ Command *parse_tokens(token_t **tokens) {
                 }
 
             } else if (token->type == TOK_REDIRECT_APPEND) {
+                if (cmd->out.type != RD_NONE) {
+                    fprintf(stderr, "error: duplicated output redirection\n");
+                    free_command(cmd);
+                    return NULL;
+                }
 
                 cmd->out.type = RD_OUT_APPEND;
                 cmd->out.path = xstrdup(tokens[token_index]->text);
@@ -302,6 +317,22 @@ Pipeline *parse_pipeline_tokens(token_t **tokens) {
     if (pipeline->count == 0) {
         free_pipeline(pipeline);
         return NULL;
+    }
+
+    if (pipeline->count > 1) {
+        for (size_t i = 0; i < pipeline->count; i++) {
+            if (i != 0 && pipeline->commands[i]->in.type != RD_NONE) {
+                fprintf(stderr, "error: duplicated input redirection\n");
+                free_pipeline(pipeline);
+                return NULL;
+            }
+
+            if (i != pipeline->count - 1 && pipeline->commands[i]->out.type != RD_NONE) {
+                fprintf(stderr, "error: duplicated output redirection\n");
+                free_pipeline(pipeline);
+                return NULL;
+            }
+        }
     }
 
     return pipeline;

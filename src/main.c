@@ -37,7 +37,7 @@ int main(void) {
 
         Pipeline *pipeline = parse_pipeline(buf);
         if (pipeline == NULL) {
-            fprintf(stderr, "mumsh: command line parsing error\n");
+            // fprintf(stderr, "mumsh: command line parsing error\n");
             continue;
         }
 
