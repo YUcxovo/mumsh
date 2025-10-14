@@ -1,5 +1,6 @@
 #include "../include/parser.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -87,46 +88,46 @@ Command *parse_tokens(token_t **tokens) {
             }
             argc++;
 
-        } else if (token->type == TOK_REDIRECT_IN) {
+        } else {
             token_index++;
-            if (tokens[token_index] == NULL || tokens[token_index]->type != TOK_WORD) {
+            if (tokens[token_index] == NULL) {
+                fprintf(stderr, "Parsing Error: shouldn't have incomplete command here\n");
                 free_command(cmd);
                 return NULL;
             }
 
-            cmd->in.type = RD_IN;
-            cmd->in.path = xstrdup(tokens[token_index]->text);
-            if (cmd->in.path == NULL) {
+            if (tokens[token_index]->type != TOK_WORD) {
+                fprintf(stderr, "syntax error near unexpected token `%s'\n", tokens[token_index]->text);
                 free_command(cmd);
                 return NULL;
             }
 
-        } else if (token->type == TOK_REDIRECT_OUT) {
-            token_index++;
-            if (tokens[token_index] == NULL || tokens[token_index]->type != TOK_WORD) {
-                free_command(cmd);
-                return NULL;
-            }
+            if (token->type == TOK_REDIRECT_IN) {
 
-            cmd->out.type = RD_OUT_TRUNC;
-            cmd->out.path = xstrdup(tokens[token_index]->text);
-            if (cmd->out.path == NULL) {
-                free_command(cmd);
-                return NULL;
-            }
+                cmd->in.type = RD_IN;
+                cmd->in.path = xstrdup(tokens[token_index]->text);
+                if (cmd->in.path == NULL) {
+                    free_command(cmd);
+                    return NULL;
+                }
 
-        } else if (token->type == TOK_REDIRECT_APPEND) {
-            token_index++;
-            if (tokens[token_index] == NULL || tokens[token_index]->type != TOK_WORD) {
-                free_command(cmd);
-                return NULL;
-            }
+            } else if (token->type == TOK_REDIRECT_OUT) {
 
-            cmd->out.type = RD_OUT_APPEND;
-            cmd->out.path = xstrdup(tokens[token_index]->text);
-            if (cmd->out.path == NULL) {
-                free_command(cmd);
-                return NULL;
+                cmd->out.type = RD_OUT_TRUNC;
+                cmd->out.path = xstrdup(tokens[token_index]->text);
+                if (cmd->out.path == NULL) {
+                    free_command(cmd);
+                    return NULL;
+                }
+
+            } else if (token->type == TOK_REDIRECT_APPEND) {
+
+                cmd->out.type = RD_OUT_APPEND;
+                cmd->out.path = xstrdup(tokens[token_index]->text);
+                if (cmd->out.path == NULL) {
+                    free_command(cmd);
+                    return NULL;
+                }
             }
         }
 
@@ -184,6 +185,42 @@ Pipeline *parse_pipeline_tokens(token_t **tokens) {
         return NULL;
     }
 
+    if (tokens[0]->type == TOK_PIPE) {
+        fprintf(stderr, "error: missing program\n");
+        return NULL;
+    }
+
+    size_t total_tokens = 0;
+    for (size_t i = 0; tokens[i] != NULL; i++) {
+        if (tokens[i]->type == TOK_REDIRECT_OUT || tokens[i]->type == TOK_REDIRECT_IN ||
+            tokens[i]->type == TOK_REDIRECT_APPEND) {
+            if (tokens[i + 1] == NULL) {
+                fprintf(stderr, "wait for input\n");
+                return NULL;
+            }
+            if (tokens[i + 1]->type != TOK_WORD) {
+                const char *unexpected_token = ">";
+                if (tokens[i + 1]->type == TOK_PIPE) {
+                    unexpected_token = "|";
+                } else if (tokens[i + 1]->type == TOK_REDIRECT_IN) {
+                    unexpected_token = "<";
+                } else if (tokens[i + 1]->type == TOK_REDIRECT_OUT) {
+                    unexpected_token = ">";
+                } else if (tokens[i + 1]->type == TOK_REDIRECT_APPEND) {
+                    unexpected_token = ">>";
+                }
+                fprintf(stderr, "syntax error near unexpected token `%s'\n", unexpected_token);
+                return NULL;
+            }
+        }
+        total_tokens++;
+    }
+
+    if (total_tokens > 0 && tokens[total_tokens - 1]->type == TOK_PIPE) {
+        fprintf(stderr, "wait for input\n");
+        return NULL;
+    }
+
     Pipeline *pipeline = (Pipeline *)calloc(1, sizeof(Pipeline));
     if (pipeline == NULL) {
         return NULL;
@@ -207,6 +244,7 @@ Pipeline *parse_pipeline_tokens(token_t **tokens) {
 
         size_t cmd_token_num = token_index - token_start;
         if (cmd_token_num == 0) {
+            fprintf(stderr, "error: missing program\n");
             free_pipeline(pipeline);
             return NULL;
         }
@@ -248,16 +286,6 @@ Pipeline *parse_pipeline_tokens(token_t **tokens) {
     }
 
     if (pipeline->count == 0) {
-        free_pipeline(pipeline);
-        return NULL;
-    }
-
-    size_t total_tokens = 0;
-    while (tokens[total_tokens] != NULL) {
-        total_tokens++;
-    }
-
-    if (total_tokens > 0 && tokens[total_tokens - 1]->type == TOK_PIPE) {
         free_pipeline(pipeline);
         return NULL;
     }
