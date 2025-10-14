@@ -68,6 +68,12 @@ Command *parse_tokens(token_t **tokens) {
     size_t argc = 0;
     size_t token_index = 0;
 
+    bool starts_with_redirect = false;
+    if (tokens[0]->type == TOK_REDIRECT_IN || tokens[0]->type == TOK_REDIRECT_OUT ||
+        tokens[0]->type == TOK_REDIRECT_APPEND) {
+        starts_with_redirect = true;
+    }
+
     while (tokens[token_index] != NULL) {
         const token_t *token = tokens[token_index];
 
@@ -135,8 +141,16 @@ Command *parse_tokens(token_t **tokens) {
     }
 
     if (argc == 0) {
-        free_command(cmd);
-        return NULL;
+        if (!starts_with_redirect && cmd->in.type == RD_NONE && cmd->out.type == RD_NONE) {
+            free_command(cmd);
+            return NULL;
+        }
+        cmd->argv[0] = xstrdup("");
+        if (cmd->argv[0] == NULL) {
+            free_command(cmd);
+            return NULL;
+        }
+        argc = 1;
     }
 
     cmd->argv[argc] = NULL;
