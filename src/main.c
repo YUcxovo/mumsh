@@ -19,7 +19,7 @@ int main(void) {
 
     while (true) {
         if (in_continuation) {
-            fputs(" >", stdout);
+            fputs(MUMSH_CONT_PROMPT, stdout);
         } else {
             fputs(MUMSH_PROMPT, stdout);
         }
