@@ -103,5 +103,6 @@ int main(void) {
         (void)exit_code;
     }
 
+    jobs_cleanup_all();
     return 0;
 }

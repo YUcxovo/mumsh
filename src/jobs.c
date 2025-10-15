@@ -9,9 +9,12 @@
 #include "../include/util.h"
 
 #define INITIAL_JOBS_CAPACITY 8
+#define INITIAL_HISTORY_CAPACITY 8
+
+static int add_to_history(int job_id, const char *command_line);
 
 static job_manager_t *get_job_manager(void) {
-    static job_manager_t job_mgr = {NULL, 0, 0, 1};
+    static job_manager_t job_mgr = {NULL, 0, 0, {NULL, 0, 0}, 1};
     return &job_mgr;
 }
 
@@ -30,7 +33,7 @@ void jobs_init(void) {
     mgr->next_job_id = 1;
 }
 
-int jobs_add(pid_t *pids, size_t count, const char *cmdline) {
+int jobs_add(const pid_t *pids, size_t count, const char *cmdline) {
     if (pids == NULL || count == 0 || cmdline == NULL) {
         return -1;
     }
@@ -101,14 +104,21 @@ void jobs_update_status(void) {
 
 void jobs_list(void) {
     job_manager_t *mgr = get_job_manager();
-    if (mgr->jobs == NULL) {
-        return;
+
+    jobs_cleanup_done();
+
+    for (size_t i = 0; i < mgr->history.count; i++) {
+        const completed_job_record_t *record = &mgr->history.records[i];
+        printf("[%d] done %s\n", record->job_id, record->command_line);
     }
 
-    for (size_t i = 0; i < mgr->count; i++) {
-        job_t *job = &mgr->jobs[i];
-        const char *status_str = (job->status == JOB_RUNNING) ? "running" : "done";
-        printf("[%d] %s %s\n", job->job_id, status_str, job->command_line);
+    if (mgr->jobs != NULL) {
+        for (size_t i = 0; i < mgr->count; i++) {
+            const job_t *job = &mgr->jobs[i];
+            if (job->status == JOB_RUNNING) {
+                printf("[%d] running %s\n", job->job_id, job->command_line);
+            }
+        }
     }
 }
 
@@ -124,6 +134,8 @@ void jobs_cleanup_done(void) {
         job_t *job = &mgr->jobs[read_index];
 
         if (job->status == JOB_DONE) {
+            add_to_history(job->job_id, job->command_line);
+
             if (job->pids != NULL) {
                 free(job->pids);
             }
@@ -145,50 +157,54 @@ void jobs_cleanup_done(void) {
 
 void jobs_cleanup_all(void) {
     job_manager_t *mgr = get_job_manager();
-    if (mgr->jobs == NULL) {
-        return;
+
+    if (mgr->jobs != NULL) {
+        for (size_t i = 0; i < mgr->count; i++) {
+            job_t *job = &mgr->jobs[i];
+
+            if (job->pids != NULL) {
+                free(job->pids);
+            }
+            if (job->command_line != NULL) {
+                free(job->command_line);
+            }
+        }
+        free(mgr->jobs);
     }
 
-    for (size_t i = 0; i < mgr->count; i++) {
-        job_t *job = &mgr->jobs[i];
-
-        if (job->pids != NULL) {
-            free(job->pids);
+    if (mgr->history.records != NULL) {
+        for (size_t i = 0; i < mgr->history.count; i++) {
+            if (mgr->history.records[i].command_line != NULL) {
+                free(mgr->history.records[i].command_line);
+            }
         }
-        if (job->command_line != NULL) {
-            free(job->command_line);
-        }
+        free(mgr->history.records);
     }
 
-    free(mgr->jobs);
     memset(mgr, 0, sizeof(job_manager_t));
 }
 
-bool jobs_has_active(void) {
+static int add_to_history(int job_id, const char *command_line) {
     job_manager_t *mgr = get_job_manager();
-    if (mgr->jobs == NULL) {
-        return false;
-    }
 
-    for (size_t i = 0; i < mgr->count; i++) {
-        if (mgr->jobs[i].status == JOB_RUNNING) {
-            return true;
+    if (mgr->history.count >= mgr->history.capacity) {
+        size_t new_capacity = mgr->history.capacity == 0 ? INITIAL_HISTORY_CAPACITY : mgr->history.capacity * 2;
+        completed_job_record_t *new_records = (completed_job_record_t *)realloc(
+            mgr->history.records, new_capacity * sizeof(completed_job_record_t));
+        if (new_records == NULL) {
+            return -1;
         }
-    }
-    return false;
-}
-
-size_t jobs_count_active(void) {
-    job_manager_t *mgr = get_job_manager();
-    if (mgr->jobs == NULL) {
-        return 0;
+        mgr->history.records = new_records;
+        mgr->history.capacity = new_capacity;
     }
 
-    size_t count = 0;
-    for (size_t i = 0; i < mgr->count; i++) {
-        if (mgr->jobs[i].status == JOB_RUNNING) {
-            count++;
-        }
+    completed_job_record_t *record = &mgr->history.records[mgr->history.count];
+    record->job_id = job_id;
+    record->command_line = xstrdup(command_line);
+    if (record->command_line == NULL) {
+        return -1;
     }
-    return count;
+
+    mgr->history.count++;
+    return 0;
 }

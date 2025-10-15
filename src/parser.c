@@ -205,7 +205,7 @@ static syntax_result_t validate_token_syntax(token_t **tokens, bool allow_incomp
 
     size_t total_tokens = 0;
     for (size_t i = 0; tokens[i] != NULL; i++) {
-        token_t *token = tokens[i];
+        const token_t *token = tokens[i];
 
         if (token->type == TOK_PIPE) {
             if (tokens[i + 1] != NULL && tokens[i + 1]->type == TOK_PIPE) {
@@ -421,12 +421,10 @@ parser_result_t *parse_pipeline(const char *line) {
     result->pipeline = parse_pipeline_tokens(lexer_result->tokens);
 
     if (result->pipeline != NULL) {
-        if (result->pipeline != NULL) {
-            result->pipeline->original_cmdline = xstrdup(line);
-            if (result->pipeline->original_cmdline == NULL) {
-                free_pipeline(result->pipeline);
-                result->pipeline = NULL;
-            }
+        result->pipeline->original_cmdline = xstrdup(line);
+        if (result->pipeline->original_cmdline == NULL) {
+            free_pipeline(result->pipeline);
+            result->pipeline = NULL;
         }
     }
 

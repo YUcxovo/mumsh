@@ -207,8 +207,6 @@ int exec_pipeline(const Pipeline *pipeline) {
         return -1;
     }
 
-    int exit_status = 0;
-
     if (pipeline->count > 1) {
         for (size_t i = 0; i < pipeline->count - 1; i++) {
             if (pipe(pipes[i]) == -1) {
@@ -275,6 +273,7 @@ int exec_pipeline(const Pipeline *pipeline) {
         free(pids);
         return 0;
     } else {
+        int exit_status = 0;
         for (size_t i = 0; i < pipeline->count; i++) {
             int status = 0;
             if (waitpid(pids[i], &status, 0) == -1) {
