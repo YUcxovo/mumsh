@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../include/cleanup.h"
 #include "../include/exec.h"
 #include "../include/jobs.h"
 #include "../include/mumsh.h"

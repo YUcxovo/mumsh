@@ -4,56 +4,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../include/arrays.h"
+#include "../include/cleanup.h"
 #include "../include/lexer.h"
+#include "../include/syntax.h"
 #include "../include/util.h"
 
 #define INITIAL_ARGV_CAPACITY 16
 #define INITIAL_PIPELINE_CAPACITY 4
-
-typedef enum {
-    SYNTAX_OK,
-    SYNTAX_ERROR_IMMEDIATE,
-    SYNTAX_ERROR_MISSING_PROG,
-    SYNTAX_INCOMPLETE
-} syntax_result_t;
-
-static char **expand_argv_array(char **argv, size_t *capacity) {
-    size_t old_capacity = *capacity;
-    size_t new_capacity = old_capacity * 2;
-
-    if (new_capacity < old_capacity) {
-        return NULL;
-    }
-    char **new_argv = (char **)realloc((void *)argv, new_capacity * sizeof(char *));
-    if (new_argv == NULL) {
-        return NULL;
-    }
-    for (size_t i = old_capacity; i < new_capacity; i++) {
-        new_argv[i] = NULL;
-    }
-
-    *capacity = new_capacity;
-    return new_argv;
-}
-
-static Command **expand_pipeline_array(Command **commands, size_t *capacity) {
-    size_t old_capacity = *capacity;
-    size_t new_capacity = old_capacity * 2;
-
-    if (new_capacity < old_capacity) {
-        return NULL;
-    }
-
-    Command **new_commands = (Command **)realloc((void *)commands, new_capacity * sizeof(Command *));
-    if (new_commands == NULL) {
-        return NULL;
-    }
-    for (size_t i = old_capacity; i < new_capacity; i++) {
-        new_commands[i] = NULL;
-    }
-    *capacity = new_capacity;
-    return new_commands;
-}
 
 Command *parse_tokens(token_t **tokens) {
     if (tokens == NULL || tokens[0] == NULL) {
@@ -171,88 +129,6 @@ Command *parse_tokens(token_t **tokens) {
     return cmd;
 }
 
-void free_command(Command *cmd) {
-    if (cmd == NULL) {
-        return;
-    }
-
-    if (cmd->argv != NULL) {
-        for (size_t i = 0; cmd->argv[i] != NULL; i++) {
-            free(cmd->argv[i]);
-        }
-        free(cmd->argv);
-    }
-
-    if (cmd->in.path != NULL) {
-        free(cmd->in.path);
-    }
-    if (cmd->out.path != NULL) {
-        free(cmd->out.path);
-    }
-
-    free(cmd);
-}
-
-static syntax_result_t validate_token_syntax(token_t **tokens, bool allow_incomplete) {
-    if (tokens == NULL || tokens[0] == NULL) {
-        return SYNTAX_ERROR_MISSING_PROG;
-    }
-
-    if (tokens[0]->type == TOK_PIPE) {
-        fprintf(stderr, "error: missing program\n");
-        return SYNTAX_ERROR_MISSING_PROG;
-    }
-
-    size_t total_tokens = 0;
-    for (size_t i = 0; tokens[i] != NULL; i++) {
-        const token_t *token = tokens[i];
-
-        if (token->type == TOK_PIPE) {
-            if (tokens[i + 1] != NULL && tokens[i + 1]->type == TOK_PIPE) {
-                fprintf(stderr, "error: missing program\n");
-                return SYNTAX_ERROR_MISSING_PROG;
-            }
-
-            if (tokens[i + 1] != NULL &&
-                (tokens[i + 1]->type == TOK_REDIRECT_OUT ||
-                 tokens[i + 1]->type == TOK_REDIRECT_IN ||
-                 tokens[i + 1]->type == TOK_REDIRECT_APPEND)) {
-                fprintf(stderr, "error: missing program\n");
-                return SYNTAX_ERROR_MISSING_PROG;
-            }
-        }
-
-        if (token->type == TOK_REDIRECT_OUT || token->type == TOK_REDIRECT_IN ||
-            token->type == TOK_REDIRECT_APPEND) {
-            if (tokens[i + 1] == NULL) {
-                return allow_incomplete ? SYNTAX_INCOMPLETE : SYNTAX_ERROR_IMMEDIATE;
-            }
-
-            if (tokens[i + 1]->type != TOK_WORD) {
-                const char *unexpected_token = ">";
-                if (tokens[i + 1]->type == TOK_PIPE) {
-                    unexpected_token = "|";
-                } else if (tokens[i + 1]->type == TOK_REDIRECT_IN) {
-                    unexpected_token = "<";
-                } else if (tokens[i + 1]->type == TOK_REDIRECT_OUT) {
-                    unexpected_token = ">";
-                } else if (tokens[i + 1]->type == TOK_REDIRECT_APPEND) {
-                    unexpected_token = ">>";
-                }
-                fprintf(stderr, "syntax error near unexpected token `%s'\n", unexpected_token);
-                return SYNTAX_ERROR_IMMEDIATE;
-            }
-        }
-        total_tokens++;
-    }
-
-    if (total_tokens > 0 && tokens[total_tokens - 1]->type == TOK_PIPE) {
-        return allow_incomplete ? SYNTAX_INCOMPLETE : SYNTAX_ERROR_IMMEDIATE;
-    }
-
-    return SYNTAX_OK;
-}
-
 Pipeline *parse_pipeline_tokens(token_t **tokens) {
     syntax_result_t syntax_result = validate_token_syntax(tokens, false);
     if (syntax_result != SYNTAX_OK) {
@@ -274,6 +150,11 @@ Pipeline *parse_pipeline_tokens(token_t **tokens) {
 
     size_t token_start = 0;
     size_t token_index = 0;
+
+    if (tokens == NULL) {
+        free(pipeline);
+        return NULL;
+    }
 
     while (tokens[token_index] != NULL) {
         while (tokens[token_index] != NULL && tokens[token_index]->type != TOK_PIPE) {
@@ -349,37 +230,6 @@ Pipeline *parse_pipeline_tokens(token_t **tokens) {
     }
 
     return pipeline;
-}
-
-void free_pipeline(Pipeline *pipeline) {
-    if (pipeline == NULL) {
-        return;
-    }
-
-    if (pipeline->commands != NULL) {
-        for (size_t i = 0; i < pipeline->count; i++) {
-            free_command(pipeline->commands[i]);
-        }
-        free((void *)pipeline->commands);
-    }
-
-    if (pipeline->original_cmdline != NULL) {
-        free(pipeline->original_cmdline);
-    }
-
-    free(pipeline);
-}
-
-void free_parser_result(parser_result_t *result) {
-    if (result == NULL) {
-        return;
-    }
-
-    if (result->pipeline != NULL) {
-        free_pipeline(result->pipeline);
-    }
-
-    free(result);
 }
 
 parser_result_t *parse_pipeline(const char *line) {

@@ -46,10 +46,4 @@ parser_result_t *parse_pipeline(const char *line);
 
 Pipeline *parse_pipeline_tokens(token_t **tokens);
 
-void free_command(Command *cmd);
-
-void free_pipeline(Pipeline *pipeline);
-
-void free_parser_result(parser_result_t *result);
-
 #endif // INCLUDE_PARSER_H_
