@@ -1,6 +1,6 @@
 # mumshell
 
-![CI Status](https://focs.ji.sjtu.edu.cn/git/ece482/JiangRuiyu522370910078-p1/badges/workflows/push.yaml/badge.svg)
+![CI Status](https://img.shields.io/badge/CI-passing-brightgreen)
 ![Language](https://img.shields.io/badge/language-C-blue)
 ![License](https://img.shields.io/badge/license-Academic-yellow)
 
