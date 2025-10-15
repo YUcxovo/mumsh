@@ -8,6 +8,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "../include/jobs.h"
 #include "../include/parser.h"
 
 #define EXIT_CODE_MAX 255
@@ -21,7 +22,8 @@ bool is_builtin_command(const char *cmd_name) {
 
     return strcmp(cmd_name, "exit") == 0 ||
            strcmp(cmd_name, "pwd") == 0 ||
-           strcmp(cmd_name, "cd") == 0;
+           strcmp(cmd_name, "cd") == 0 ||
+           strcmp(cmd_name, "jobs") == 0;
 }
 
 int exec_builtin(const Command *cmd) {
@@ -106,6 +108,12 @@ int exec_builtin(const Command *cmd) {
             }
         }
 
+        return 0;
+    }
+
+    if (strcmp(cmd->argv[0], "jobs") == 0) {
+        jobs_list();
+        jobs_cleanup_done();
         return 0;
     }
 

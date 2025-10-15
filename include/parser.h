@@ -30,6 +30,8 @@ typedef struct Pipeline {
     Command **commands;
     size_t count;
     size_t capacity;
+    char *original_cmdline;
+    bool background;
 } Pipeline;
 
 typedef struct parser_result {
