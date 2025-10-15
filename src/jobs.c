@@ -10,17 +10,24 @@
 
 #define INITIAL_JOBS_CAPACITY 8
 
-static job_manager_t g_job_mgr = {NULL, 0, 0, 1};
+static job_manager_t *get_job_manager(void) {
+    static job_manager_t job_mgr = {NULL, 0, 0, 1};
+    return &job_mgr;
+}
 
 void jobs_init(void) {
-    if (g_job_mgr.jobs != NULL) {
+    job_manager_t *mgr = get_job_manager();
+    if (mgr->jobs != NULL) {
         return;
     }
 
-    g_job_mgr.capacity = INITIAL_JOBS_CAPACITY;
-    g_job_mgr.jobs = (job_t *)calloc(g_job_mgr.capacity, sizeof(job_t));
-    g_job_mgr.count = 0;
-    g_job_mgr.next_job_id = 1;
+    mgr->capacity = INITIAL_JOBS_CAPACITY;
+    mgr->jobs = (job_t *)calloc(mgr->capacity, sizeof(job_t));
+    if (mgr->jobs == NULL) {
+        return;
+    }
+    mgr->count = 0;
+    mgr->next_job_id = 1;
 }
 
 int jobs_add(pid_t *pids, size_t count, const char *cmdline) {
@@ -28,27 +35,28 @@ int jobs_add(pid_t *pids, size_t count, const char *cmdline) {
         return -1;
     }
 
-    if (g_job_mgr.jobs == NULL) {
+    job_manager_t *mgr = get_job_manager();
+    if (mgr->jobs == NULL) {
         jobs_init();
     }
 
-    if (g_job_mgr.count >= g_job_mgr.capacity) {
-        job_t *new_jobs = (job_t *)realloc(g_job_mgr.jobs,
-                                           g_job_mgr.capacity * 2 * sizeof(job_t));
+    if (mgr->count >= mgr->capacity) {
+        job_t *new_jobs = (job_t *)realloc(mgr->jobs,
+                                           mgr->capacity * 2 * sizeof(job_t));
         if (new_jobs == NULL) {
             return -1;
         }
 
-        for (size_t i = g_job_mgr.capacity; i < g_job_mgr.capacity * 2; i++) {
+        for (size_t i = mgr->capacity; i < mgr->capacity * 2; i++) {
             memset(&new_jobs[i], 0, sizeof(job_t));
         }
 
-        g_job_mgr.jobs = new_jobs;
-        g_job_mgr.capacity *= 2;
+        mgr->jobs = new_jobs;
+        mgr->capacity *= 2;
     }
 
-    job_t *job = &g_job_mgr.jobs[g_job_mgr.count];
-    job->job_id = g_job_mgr.next_job_id++;
+    job_t *job = &mgr->jobs[mgr->count];
+    job->job_id = mgr->next_job_id++;
     job->pid = pids[count - 1];
 
     job->pids = (pid_t *)calloc(count, sizeof(pid_t));
@@ -65,18 +73,19 @@ int jobs_add(pid_t *pids, size_t count, const char *cmdline) {
     }
 
     job->status = JOB_RUNNING;
-    g_job_mgr.count++;
+    mgr->count++;
 
     return job->job_id;
 }
 
 void jobs_update_status(void) {
-    if (g_job_mgr.jobs == NULL) {
+    job_manager_t *mgr = get_job_manager();
+    if (mgr->jobs == NULL) {
         return;
     }
 
-    for (size_t i = 0; i < g_job_mgr.count; i++) {
-        job_t *job = &g_job_mgr.jobs[i];
+    for (size_t i = 0; i < mgr->count; i++) {
+        job_t *job = &mgr->jobs[i];
 
         if (job->status == JOB_RUNNING) {
             int status = 0;
@@ -91,26 +100,28 @@ void jobs_update_status(void) {
 }
 
 void jobs_list(void) {
-    if (g_job_mgr.jobs == NULL) {
+    job_manager_t *mgr = get_job_manager();
+    if (mgr->jobs == NULL) {
         return;
     }
 
-    for (size_t i = 0; i < g_job_mgr.count; i++) {
-        job_t *job = &g_job_mgr.jobs[i];
+    for (size_t i = 0; i < mgr->count; i++) {
+        job_t *job = &mgr->jobs[i];
         const char *status_str = (job->status == JOB_RUNNING) ? "running" : "done";
         printf("[%d] %s %s\n", job->job_id, status_str, job->command_line);
     }
 }
 
 void jobs_cleanup_done(void) {
-    if (g_job_mgr.jobs == NULL) {
+    job_manager_t *mgr = get_job_manager();
+    if (mgr->jobs == NULL) {
         return;
     }
 
     size_t write_index = 0;
 
-    for (size_t read_index = 0; read_index < g_job_mgr.count; read_index++) {
-        job_t *job = &g_job_mgr.jobs[read_index];
+    for (size_t read_index = 0; read_index < mgr->count; read_index++) {
+        job_t *job = &mgr->jobs[read_index];
 
         if (job->status == JOB_DONE) {
             if (job->pids != NULL) {
@@ -122,23 +133,24 @@ void jobs_cleanup_done(void) {
             memset(job, 0, sizeof(job_t));
         } else {
             if (write_index != read_index) {
-                g_job_mgr.jobs[write_index] = g_job_mgr.jobs[read_index];
-                memset(&g_job_mgr.jobs[read_index], 0, sizeof(job_t));
+                mgr->jobs[write_index] = mgr->jobs[read_index];
+                memset(&mgr->jobs[read_index], 0, sizeof(job_t));
             }
             write_index++;
         }
     }
 
-    g_job_mgr.count = write_index;
+    mgr->count = write_index;
 }
 
 void jobs_cleanup_all(void) {
-    if (g_job_mgr.jobs == NULL) {
+    job_manager_t *mgr = get_job_manager();
+    if (mgr->jobs == NULL) {
         return;
     }
 
-    for (size_t i = 0; i < g_job_mgr.count; i++) {
-        job_t *job = &g_job_mgr.jobs[i];
+    for (size_t i = 0; i < mgr->count; i++) {
+        job_t *job = &mgr->jobs[i];
 
         if (job->pids != NULL) {
             free(job->pids);
@@ -148,17 +160,18 @@ void jobs_cleanup_all(void) {
         }
     }
 
-    free(g_job_mgr.jobs);
-    memset(&g_job_mgr, 0, sizeof(job_manager_t));
+    free(mgr->jobs);
+    memset(mgr, 0, sizeof(job_manager_t));
 }
 
 bool jobs_has_active(void) {
-    if (g_job_mgr.jobs == NULL) {
+    job_manager_t *mgr = get_job_manager();
+    if (mgr->jobs == NULL) {
         return false;
     }
 
-    for (size_t i = 0; i < g_job_mgr.count; i++) {
-        if (g_job_mgr.jobs[i].status == JOB_RUNNING) {
+    for (size_t i = 0; i < mgr->count; i++) {
+        if (mgr->jobs[i].status == JOB_RUNNING) {
             return true;
         }
     }
@@ -166,13 +179,14 @@ bool jobs_has_active(void) {
 }
 
 size_t jobs_count_active(void) {
-    if (g_job_mgr.jobs == NULL) {
+    job_manager_t *mgr = get_job_manager();
+    if (mgr->jobs == NULL) {
         return 0;
     }
 
     size_t count = 0;
-    for (size_t i = 0; i < g_job_mgr.count; i++) {
-        if (g_job_mgr.jobs[i].status == JOB_RUNNING) {
+    for (size_t i = 0; i < mgr->count; i++) {
+        if (mgr->jobs[i].status == JOB_RUNNING) {
             count++;
         }
     }
