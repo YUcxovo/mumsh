@@ -7,104 +7,17 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../include/util.h"
+#include "../include/arrays.h"
+#include "../include/cleanup.h"
 
 #define INITIAL_TOKEN_CAPACITY 16
 #define MAX_TOKEN_LENGTH 4096
-#define MAX_TOKEN_CAPACITY (SIZE_MAX / sizeof(token_t *) / 2)
 
 typedef enum {
     QUOTE_NONE,
     QUOTE_SINGLE,
     QUOTE_DOUBLE
 } quote_state_t;
-
-static token_t *create_token(token_type_t type, const char *text) {
-    token_t *tok = (token_t *)calloc(1, sizeof(token_t));
-    if (tok == NULL) {
-        return NULL;
-    }
-
-    tok->type = type;
-    tok->text = xstrdup(text);
-    if (tok->text == NULL && text != NULL) {
-        free(tok);
-        return NULL;
-    }
-
-    return tok;
-}
-
-static token_t **expand_token_array(token_t **tokens, size_t *capacity) {
-    size_t old_capacity = *capacity;
-
-    if (old_capacity > MAX_TOKEN_CAPACITY) {
-        return NULL;
-    }
-
-    size_t new_capacity = old_capacity * 2;
-
-    if (new_capacity < old_capacity || new_capacity > MAX_TOKEN_CAPACITY) {
-        return NULL;
-    }
-
-    void *temp = (void *)tokens;
-    token_t **new_tokens = (token_t **)realloc(temp, new_capacity * sizeof(token_t *));
-    if (new_tokens == NULL) {
-        return NULL;
-    }
-
-    for (size_t i = old_capacity; i < new_capacity; i++) {
-        new_tokens[i] = NULL;
-    }
-
-    *capacity = new_capacity;
-    return new_tokens;
-}
-
-static void lexer_free_tokens_helper(token_t **tokens, size_t count) {
-    if (tokens == NULL) {
-        return;
-    }
-
-    for (size_t i = 0; i < count; i++) {
-        if (tokens[i] != NULL) {
-            if (tokens[i]->text != NULL) {
-                free(tokens[i]->text);
-                tokens[i]->text = NULL;
-            }
-            free(tokens[i]);
-            tokens[i] = NULL;
-        }
-    }
-
-    free((void *)tokens);
-}
-
-void lexer_free_tokens(token_t **tokens) {
-    if (tokens == NULL) {
-        return;
-    }
-
-    size_t count = 0;
-    while (tokens[count] != NULL) {
-        count++;
-    }
-
-    lexer_free_tokens_helper(tokens, count);
-}
-
-void lexer_free_result(lexer_result_t *result) {
-    if (result == NULL) {
-        return;
-    }
-
-    if (result->tokens != NULL) {
-        lexer_free_tokens(result->tokens);
-    }
-
-    free(result);
-}
 
 static bool is_operator_char(char c) {
     return c == '<' || c == '>' || c == '|' || c == '&';

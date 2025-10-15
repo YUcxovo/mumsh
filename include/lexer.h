@@ -27,7 +27,4 @@ typedef struct lexer_result {
 
 lexer_result_t *lexer_tokenize(const char *line);
 
-void lexer_free_tokens(token_t **tokens);
-void lexer_free_result(lexer_result_t *result);
-
 #endif // INCLUDE_LEXER_H_
