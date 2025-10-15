@@ -152,6 +152,10 @@ Command *parse_tokens(token_t **tokens) {
             }
         }
 
+        if (token->type == TOK_BACKGROUND) {
+            cmd->background = true;
+        }
+
         token_index++;
     }
 
@@ -222,7 +226,6 @@ static syntax_result_t validate_token_syntax(token_t **tokens, bool allow_incomp
 
         if (token->type == TOK_REDIRECT_OUT || token->type == TOK_REDIRECT_IN ||
             token->type == TOK_REDIRECT_APPEND) {
-
             if (tokens[i + 1] == NULL) {
                 return allow_incomplete ? SYNTAX_INCOMPLETE : SYNTAX_ERROR_IMMEDIATE;
             }
@@ -343,6 +346,10 @@ Pipeline *parse_pipeline_tokens(token_t **tokens) {
         }
     }
 
+    if (pipeline->count > 0 && pipeline->commands[pipeline->count - 1]->background) {
+        pipeline->background = true;
+    }
+
     return pipeline;
 }
 
@@ -356,6 +363,10 @@ void free_pipeline(Pipeline *pipeline) {
             free_command(pipeline->commands[i]);
         }
         free((void *)pipeline->commands);
+    }
+
+    if (pipeline->original_cmdline != NULL) {
+        free(pipeline->original_cmdline);
     }
 
     free(pipeline);
@@ -410,6 +421,14 @@ parser_result_t *parse_pipeline(const char *line) {
     }
 
     result->pipeline = parse_pipeline_tokens(lexer_result->tokens);
+
+    if (result->pipeline != NULL) {
+        result->pipeline->original_cmdline = xstrdup(line);
+        if (result->pipeline->original_cmdline == NULL) {
+            free_pipeline(result->pipeline);
+            result->pipeline = NULL;
+        }
+    }
 
     lexer_free_result(lexer_result);
     return result;
