@@ -191,21 +191,6 @@ void free_command(Command *cmd) {
     free(cmd);
 }
 
-Pipeline *parse_pipeline(const char *line) {
-    if (line == NULL) {
-        return NULL;
-    }
-
-    token_t **tokens = lexer_tokenize(line);
-    if (tokens == NULL) {
-        return NULL;
-    }
-
-    Pipeline *pipeline = parse_pipeline_tokens(tokens);
-    lexer_free_tokens(tokens);
-    return pipeline;
-}
-
 Pipeline *parse_pipeline_tokens(token_t **tokens) {
     if (tokens == NULL || tokens[0] == NULL) {
         return NULL;
@@ -348,4 +333,47 @@ void free_pipeline(Pipeline *pipeline) {
     }
 
     free(pipeline);
+}
+
+void free_parser_result(parser_result_t *result) {
+    if (result == NULL) {
+        return;
+    }
+
+    if (result->pipeline != NULL) {
+        free_pipeline(result->pipeline);
+    }
+
+    free(result);
+}
+
+parser_result_t *parse_pipeline(const char *line) {
+    if (line == NULL) {
+        return NULL;
+    }
+
+    parser_result_t *result = (parser_result_t *)calloc(1, sizeof(parser_result_t));
+    if (result == NULL) {
+        return NULL;
+    }
+
+    lexer_result_t *lexer_result = lexer_tokenize(line);
+    if (lexer_result == NULL) {
+        free(result);
+        return NULL;
+    }
+
+    result->incomplete_quote = lexer_result->incomplete_quote;
+    result->needs_continuation = lexer_result->needs_continuation;
+
+    if (result->incomplete_quote || result->needs_continuation) {
+        result->pipeline = NULL;
+        lexer_free_result(lexer_result);
+        return result;
+    }
+
+    result->pipeline = parse_pipeline_tokens(lexer_result->tokens);
+
+    lexer_free_result(lexer_result);
+    return result;
 }
