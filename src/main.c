@@ -8,20 +8,34 @@
 #include "../include/parser.h"
 #include "../include/signalt.h"
 
+#define MAX_ACCUMULATED_LINE 4096
+
 int main(void) {
     char buf[MUMSH_MAX_LINE + 2];
+    char accumulated_line[MAX_ACCUMULATED_LINE];
+    bool in_continuation = false;
 
     init_sig();
 
     while (true) {
-        fputs(MUMSH_PROMPT, stdout);
+        if (in_continuation) {
+            fputs(" >", stdout);
+        } else {
+            fputs(MUMSH_PROMPT, stdout);
+        }
         fflush(stdout);
 
         if (fgets(buf, sizeof(buf), stdin) == NULL) {
             if (feof(stdin) != 0) {
-                puts("exit");
-                fflush(stdout);
-                break;
+                if (!in_continuation) {
+                    puts("exit");
+                    fflush(stdout);
+                    break;
+                } else {
+                    in_continuation = false;
+                    accumulated_line[0] = '\0';
+                    continue;
+                }
             }
             continue;
         }
@@ -35,14 +49,51 @@ int main(void) {
             continue;
         }
 
-        Pipeline *pipeline = parse_pipeline(buf);
-        if (pipeline == NULL) {
-            // fprintf(stderr, "mumsh: command line parsing error\n");
+        if (in_continuation) {
+            size_t acc_len = strlen(accumulated_line);
+            if (acc_len + strlen(buf) + 2 < MAX_ACCUMULATED_LINE) {
+                accumulated_line[acc_len] = ' ';
+                accumulated_line[acc_len + 1] = '\0';
+                strncat(accumulated_line, buf, MAX_ACCUMULATED_LINE - acc_len - 2);
+            } else {
+                fprintf(stderr, "mumsh: command line too long\n");
+                in_continuation = false;
+                accumulated_line[0] = '\0';
+                continue;
+            }
+        } else {
+            if (strlen(buf) < MAX_ACCUMULATED_LINE) {
+                strncpy(accumulated_line, buf, MAX_ACCUMULATED_LINE - 1);
+                accumulated_line[MAX_ACCUMULATED_LINE - 1] = '\0';
+            } else {
+                fprintf(stderr, "mumsh: command line too long\n");
+                continue;
+            }
+        }
+
+        parser_result_t *result = parse_pipeline(accumulated_line);
+        if (result == NULL) {
+            in_continuation = false;
+            accumulated_line[0] = '\0';
             continue;
         }
 
-        int exit_code = exec_pipeline(pipeline);
-        free_pipeline(pipeline);
+        if (result->incomplete_quote || result->needs_continuation) {
+            in_continuation = true;
+            free_parser_result(result);
+            continue;
+        }
+
+        in_continuation = false;
+        accumulated_line[0] = '\0';
+
+        if (result->pipeline == NULL) {
+            free_parser_result(result);
+            continue;
+        }
+
+        int exit_code = exec_pipeline(result->pipeline);
+        free_parser_result(result);
 
         (void)exit_code;
     }

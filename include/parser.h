@@ -32,14 +32,22 @@ typedef struct Pipeline {
     size_t capacity;
 } Pipeline;
 
+typedef struct parser_result {
+    Pipeline *pipeline;
+    bool incomplete_quote;
+    bool needs_continuation;
+} parser_result_t;
+
 Command *parse_tokens(token_t **tokens);
 
-Pipeline *parse_pipeline(const char *line);
+parser_result_t *parse_pipeline(const char *line);
 
 Pipeline *parse_pipeline_tokens(token_t **tokens);
 
 void free_command(Command *cmd);
 
 void free_pipeline(Pipeline *pipeline);
+
+void free_parser_result(parser_result_t *result);
 
 #endif // INCLUDE_PARSER_H_
