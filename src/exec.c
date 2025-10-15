@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "../include/builtin.h"
+#include "../include/jobs.h"
 #include "../include/parser.h"
 #include "../include/redirect.h"
 #include "../include/signalt.h"
@@ -186,14 +187,17 @@ int exec_pipeline(const Pipeline *pipeline) {
         return -1;
     }
 
-    if (pipeline->count == 1) {
+    if (pipeline->count == 1 && !pipeline->background) {
         return exec_command(pipeline->commands[0]);
     }
 
-    int(*pipes)[2] = (int(*)[2])calloc(pipeline->count - 1, sizeof(int[2]));
-    if (pipes == NULL) {
-        perror("mumsh: calloc");
-        return -1;
+    int(*pipes)[2] = NULL;
+    if (pipeline->count > 1) {
+        pipes = (int(*)[2])calloc(pipeline->count - 1, sizeof(int[2]));
+        if (pipes == NULL) {
+            perror("mumsh: calloc");
+            return -1;
+        }
     }
 
     pid_t *pids = (pid_t *)calloc(pipeline->count, sizeof(pid_t));
@@ -205,13 +209,15 @@ int exec_pipeline(const Pipeline *pipeline) {
 
     int exit_status = 0;
 
-    for (size_t i = 0; i < pipeline->count - 1; i++) {
-        if (pipe(pipes[i]) == -1) {
-            perror("mumsh: pipe");
-            cleanup_pipes(pipes, i);
-            free(pipes);
-            free(pids);
-            return -1;
+    if (pipeline->count > 1) {
+        for (size_t i = 0; i < pipeline->count - 1; i++) {
+            if (pipe(pipes[i]) == -1) {
+                perror("mumsh: pipe");
+                cleanup_pipes(pipes, i);
+                free(pipes);
+                free(pids);
+                return -1;
+            }
         }
     }
 
@@ -221,7 +227,9 @@ int exec_pipeline(const Pipeline *pipeline) {
         const Command *cmd = pipeline->commands[i];
 
         if (cmd == NULL || cmd->argv == NULL || cmd->argv[0] == NULL) {
-            cleanup_pipes(pipes, pipeline->count - 1);
+            if (pipes != NULL) {
+                cleanup_pipes(pipes, pipeline->count - 1);
+            }
             free(pipes);
             free(pids);
             return -1;
@@ -231,7 +239,9 @@ int exec_pipeline(const Pipeline *pipeline) {
 
         if (pids[i] == -1) {
             perror("mumsh: fork");
-            cleanup_pipes(pipes, pipeline->count - 1);
+            if (pipes != NULL) {
+                cleanup_pipes(pipes, pipeline->count - 1);
+            }
             free(pipes);
             free(pids);
             return -1;
@@ -254,23 +264,34 @@ int exec_pipeline(const Pipeline *pipeline) {
         close(prev_read_fd);
     }
 
-    for (size_t i = 0; i < pipeline->count; i++) {
-        int status = 0;
-        if (waitpid(pids[i], &status, 0) == -1) {
-            // perror("mumsh: waitpid");
-            continue;
+    if (pipeline->background) {
+        const char *cmdline = (pipeline->original_cmdline != NULL) ? pipeline->original_cmdline : "";
+        int job_id = jobs_add(pids, pipeline->count, cmdline);
+        if (job_id > 0) {
+            printf("[%d] %s\n", job_id, cmdline);
+            fflush(stdout);
         }
+        free(pipes);
+        free(pids);
+        return 0;
+    } else {
+        for (size_t i = 0; i < pipeline->count; i++) {
+            int status = 0;
+            if (waitpid(pids[i], &status, 0) == -1) {
+                // perror("mumsh: waitpid");
+                continue;
+            }
 
-        if (i == pipeline->count - 1) {
-            if (WIFEXITED(status)) {
-                exit_status = WEXITSTATUS(status);
-            } else if (WIFSIGNALED(status)) {
-                exit_status = EXIT_CODE_SIGNAL_BASE + WTERMSIG(status);
+            if (i == pipeline->count - 1) {
+                if (WIFEXITED(status)) {
+                    exit_status = WEXITSTATUS(status);
+                } else if (WIFSIGNALED(status)) {
+                    exit_status = EXIT_CODE_SIGNAL_BASE + WTERMSIG(status);
+                }
             }
         }
+        free(pipes);
+        free(pids);
+        return exit_status;
     }
-
-    free(pipes);
-    free(pids);
-    return exit_status;
 }

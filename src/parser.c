@@ -101,6 +101,8 @@ Command *parse_tokens(token_t **tokens) {
             }
             argc++;
 
+        } else if (token->type == TOK_BACKGROUND) {
+            cmd->background = true;
         } else {
             token_index++;
             if (tokens[token_index] == NULL) {
@@ -150,10 +152,6 @@ Command *parse_tokens(token_t **tokens) {
                     return NULL;
                 }
             }
-        }
-
-        if (token->type == TOK_BACKGROUND) {
-            cmd->background = true;
         }
 
         token_index++;
@@ -423,10 +421,12 @@ parser_result_t *parse_pipeline(const char *line) {
     result->pipeline = parse_pipeline_tokens(lexer_result->tokens);
 
     if (result->pipeline != NULL) {
-        result->pipeline->original_cmdline = xstrdup(line);
-        if (result->pipeline->original_cmdline == NULL) {
-            free_pipeline(result->pipeline);
-            result->pipeline = NULL;
+        if (result->pipeline != NULL) {
+            result->pipeline->original_cmdline = xstrdup(line);
+            if (result->pipeline->original_cmdline == NULL) {
+                free_pipeline(result->pipeline);
+                result->pipeline = NULL;
+            }
         }
     }
 

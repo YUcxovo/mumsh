@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "../include/exec.h"
+#include "../include/jobs.h"
 #include "../include/mumsh.h"
 #include "../include/parser.h"
 #include "../include/signalt.h"
@@ -16,8 +17,12 @@ int main(void) {
     bool in_continuation = false;
 
     init_sig();
+    jobs_init();
 
     while (true) {
+        jobs_update_status();
+        jobs_cleanup_done();
+
         if (in_continuation) {
             fputs(MUMSH_CONT_PROMPT, stdout);
         } else {
