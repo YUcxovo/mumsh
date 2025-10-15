@@ -45,7 +45,7 @@ int setup_output_redirection(const Redirect *redirect) {
 
     int out_fd = open(redirect->path, flags, FILE_PERMISSIONS);
     if (out_fd == -1) {
-        perror(redirect->path);
+        fprintf(stderr, "%s: Permission denied\n", redirect->path);
         return -1;
     }
 
