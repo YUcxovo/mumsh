@@ -10,6 +10,13 @@
 #define INITIAL_ARGV_CAPACITY 16
 #define INITIAL_PIPELINE_CAPACITY 4
 
+typedef enum {
+    SYNTAX_OK,
+    SYNTAX_ERROR_IMMEDIATE,
+    SYNTAX_ERROR_MISSING_PROG,
+    SYNTAX_INCOMPLETE
+} syntax_result_t;
+
 static char **expand_argv_array(char **argv, size_t *capacity) {
     size_t old_capacity = *capacity;
     size_t new_capacity = old_capacity * 2;
@@ -97,13 +104,6 @@ Command *parse_tokens(token_t **tokens) {
         } else {
             token_index++;
             if (tokens[token_index] == NULL) {
-                fprintf(stderr, "Parsing Error: shouldn't have incomplete command here\n");
-                free_command(cmd);
-                return NULL;
-            }
-
-            if (tokens[token_index]->type != TOK_WORD) {
-                fprintf(stderr, "syntax error near unexpected token `%s'\n", tokens[token_index]->text);
                 free_command(cmd);
                 return NULL;
             }
@@ -178,7 +178,7 @@ void free_command(Command *cmd) {
         for (size_t i = 0; cmd->argv[i] != NULL; i++) {
             free(cmd->argv[i]);
         }
-        free((void *)cmd->argv);
+        free(cmd->argv);
     }
 
     if (cmd->in.path != NULL) {
@@ -191,24 +191,42 @@ void free_command(Command *cmd) {
     free(cmd);
 }
 
-Pipeline *parse_pipeline_tokens(token_t **tokens) {
+static syntax_result_t validate_token_syntax(token_t **tokens, bool allow_incomplete) {
     if (tokens == NULL || tokens[0] == NULL) {
-        return NULL;
+        return SYNTAX_ERROR_MISSING_PROG;
     }
 
     if (tokens[0]->type == TOK_PIPE) {
         fprintf(stderr, "error: missing program\n");
-        return NULL;
+        return SYNTAX_ERROR_MISSING_PROG;
     }
 
     size_t total_tokens = 0;
     for (size_t i = 0; tokens[i] != NULL; i++) {
-        if (tokens[i]->type == TOK_REDIRECT_OUT || tokens[i]->type == TOK_REDIRECT_IN ||
-            tokens[i]->type == TOK_REDIRECT_APPEND) {
-            if (tokens[i + 1] == NULL) {
-                fprintf(stderr, "wait for input\n");
-                return NULL;
+        token_t *token = tokens[i];
+
+        if (token->type == TOK_PIPE) {
+            if (tokens[i + 1] != NULL && tokens[i + 1]->type == TOK_PIPE) {
+                fprintf(stderr, "error: missing program\n");
+                return SYNTAX_ERROR_MISSING_PROG;
             }
+
+            if (tokens[i + 1] != NULL &&
+                (tokens[i + 1]->type == TOK_REDIRECT_OUT ||
+                 tokens[i + 1]->type == TOK_REDIRECT_IN ||
+                 tokens[i + 1]->type == TOK_REDIRECT_APPEND)) {
+                fprintf(stderr, "error: missing program\n");
+                return SYNTAX_ERROR_MISSING_PROG;
+            }
+        }
+
+        if (token->type == TOK_REDIRECT_OUT || token->type == TOK_REDIRECT_IN ||
+            token->type == TOK_REDIRECT_APPEND) {
+
+            if (tokens[i + 1] == NULL) {
+                return allow_incomplete ? SYNTAX_INCOMPLETE : SYNTAX_ERROR_IMMEDIATE;
+            }
+
             if (tokens[i + 1]->type != TOK_WORD) {
                 const char *unexpected_token = ">";
                 if (tokens[i + 1]->type == TOK_PIPE) {
@@ -221,14 +239,22 @@ Pipeline *parse_pipeline_tokens(token_t **tokens) {
                     unexpected_token = ">>";
                 }
                 fprintf(stderr, "syntax error near unexpected token `%s'\n", unexpected_token);
-                return NULL;
+                return SYNTAX_ERROR_IMMEDIATE;
             }
         }
         total_tokens++;
     }
 
     if (total_tokens > 0 && tokens[total_tokens - 1]->type == TOK_PIPE) {
-        fprintf(stderr, "wait for input\n");
+        return allow_incomplete ? SYNTAX_INCOMPLETE : SYNTAX_ERROR_IMMEDIATE;
+    }
+
+    return SYNTAX_OK;
+}
+
+Pipeline *parse_pipeline_tokens(token_t **tokens) {
+    syntax_result_t syntax_result = validate_token_syntax(tokens, false);
+    if (syntax_result != SYNTAX_OK) {
         return NULL;
     }
 
@@ -365,6 +391,17 @@ parser_result_t *parse_pipeline(const char *line) {
 
     result->incomplete_quote = lexer_result->incomplete_quote;
     result->needs_continuation = lexer_result->needs_continuation;
+
+    if (lexer_result->tokens != NULL && !result->incomplete_quote) {
+        syntax_result_t syntax_check = validate_token_syntax(lexer_result->tokens, true);
+        if (syntax_check == SYNTAX_ERROR_IMMEDIATE || syntax_check == SYNTAX_ERROR_MISSING_PROG) {
+            result->pipeline = NULL;
+            result->needs_continuation = false;
+            result->incomplete_quote = false;
+            lexer_free_result(lexer_result);
+            return result;
+        }
+    }
 
     if (result->incomplete_quote || result->needs_continuation) {
         result->pipeline = NULL;
