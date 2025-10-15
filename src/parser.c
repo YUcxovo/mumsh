@@ -156,16 +156,13 @@ Command *parse_tokens(token_t **tokens) {
     }
 
     if (argc == 0) {
-        if (!starts_with_redirect && cmd->in.type == RD_NONE && cmd->out.type == RD_NONE) {
+        if (starts_with_redirect || cmd->in.type != RD_NONE || cmd->out.type != RD_NONE) {
+            fprintf(stderr, "error: missing program\n");
             free_command(cmd);
             return NULL;
         }
-        cmd->argv[0] = xstrdup("");
-        if (cmd->argv[0] == NULL) {
-            free_command(cmd);
-            return NULL;
-        }
-        argc = 1;
+        free_command(cmd);
+        return NULL;
     }
 
     cmd->argv[argc] = NULL;
