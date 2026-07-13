@@ -24,13 +24,18 @@ static bool is_operator_char(char c) {
 }
 
 static bool is_trailing_operator(const char *line) {
-    const char *p = line + strlen(line) - 1;
+    size_t length = strlen(line);
 
-    while (p >= line && isspace((unsigned char)*p) != 0) {
-        p--;
+    while (length > 0 && isspace((unsigned char)line[length - 1]) != 0) {
+        length--;
     }
 
-    return p >= line && (*p == '>' || *p == '<' || *p == '|');
+    if (length == 0) {
+        return false;
+    }
+
+    char last_char = line[length - 1];
+    return last_char == '>' || last_char == '<' || last_char == '|';
 }
 
 lexer_result_t *lexer_tokenize(const char *line) {
@@ -86,10 +91,16 @@ lexer_result_t *lexer_tokenize(const char *line) {
         }
 
         if (quote_state != QUOTE_NONE) {
-            if (word_len < MAX_TOKEN_LENGTH) {
-                word_buffer[word_len++] = c;
-                in_word = true;
+            if (word_len >= MAX_TOKEN_LENGTH) {
+                fprintf(stderr, "mumsh: token too long\n");
+                free(word_buffer);
+                lexer_free_tokens(tokens);
+                free(result);
+                return NULL;
             }
+
+            word_buffer[word_len++] = c;
+            in_word = true;
             p++;
             continue;
         }
@@ -191,10 +202,16 @@ lexer_result_t *lexer_tokenize(const char *line) {
             }
             count++;
         } else {
-            if (word_len < MAX_TOKEN_LENGTH) {
-                word_buffer[word_len++] = c;
-                in_word = true;
+            if (word_len >= MAX_TOKEN_LENGTH) {
+                fprintf(stderr, "mumsh: token too long\n");
+                free(word_buffer);
+                lexer_free_tokens(tokens);
+                free(result);
+                return NULL;
             }
+
+            word_buffer[word_len++] = c;
+            in_word = true;
             p++;
         }
     }
