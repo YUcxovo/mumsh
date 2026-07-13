@@ -6,6 +6,7 @@
 #include "../include/cleanup.h"
 #include "../include/exec.h"
 #include "../include/jobs.h"
+#include "../include/editor.h"
 #include "../include/mumsh.h"
 #include "../include/parser.h"
 #include "../include/signalt.h"
@@ -30,15 +31,14 @@ int main(void) {
         jobs_update_status();
         jobs_cleanup_done();
 
-        if (in_continuation) {
-            fputs(MUMSH_CONT_PROMPT, stdout);
-        } else {
-            fputs(MUMSH_PROMPT, stdout);
-        }
+        const char *prompt = in_continuation ? MUMSH_CONT_PROMPT : MUMSH_PROMPT;
+        fputs(prompt, stdout);
         fflush(stdout);
 
-        if (fgets(buf, sizeof(buf), stdin) == NULL) {
-            if (feof(stdin) != 0) {
+        input_line_result_t input_result = read_input_line(buf, sizeof(buf), prompt);
+
+        if (input_result != INPUT_LINE_READY) {
+            if (input_result == INPUT_LINE_EOF) {
                 if (!in_continuation) {
                     puts("exit");
                     fflush(stdout);
