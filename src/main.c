@@ -12,6 +12,12 @@
 
 #define MAX_ACCUMULATED_LINE 4096
 
+static void discard_remaining_line(void) {
+    int c = 0;
+    while ((c = getchar()) != '\n' && c != EOF) {
+    }
+}
+
 int main(void) {
     char buf[MUMSH_MAX_LINE + 2];
     char accumulated_line[MAX_ACCUMULATED_LINE];
@@ -49,6 +55,12 @@ int main(void) {
         size_t len = strlen(buf);
         if (len > 0 && buf[len - 1] == '\n') {
             buf[len - 1] = '\0';
+        } else if (len > MUMSH_MAX_LINE) {
+            discard_remaining_line();
+            fprintf(stderr, "mumsh: command line too long\n");
+            in_continuation = false;
+            accumulated_line[0] = '\0';
+            continue;
         }
 
         if (strlen(buf) == 0) {
@@ -68,13 +80,8 @@ int main(void) {
                 continue;
             }
         } else {
-            if (strlen(buf) < MAX_ACCUMULATED_LINE) {
-                strncpy(accumulated_line, buf, MAX_ACCUMULATED_LINE - 1);
-                accumulated_line[MAX_ACCUMULATED_LINE - 1] = '\0';
-            } else {
-                fprintf(stderr, "mumsh: command line too long\n");
-                continue;
-            }
+            strncpy(accumulated_line, buf, MAX_ACCUMULATED_LINE - 1);
+            accumulated_line[MAX_ACCUMULATED_LINE - 1] = '\0';
         }
 
         parser_result_t *result = parse_pipeline(accumulated_line);
