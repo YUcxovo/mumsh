@@ -1,75 +1,52 @@
 # mumshell
 
-A simple shell implementation in C that supports essential shell features including command execution, I/O redirection, pipelines, and background jobs.
+`mumsh`, is a small Unix-like shell written in C that supports essential shell features including command execution, I/O redirection, pipelines, and background jobs.
 
 ## Features
 
-- **Command Execution**: Execute basic commands like `cat`, `echo`, `ls`
-- **Built-in Commands**: Implement ul-in commands like `pwd`, `cd`, `exit`, `jobs`
-- **I/O Redirection**: Support I/O redirection, including input `<`, output `>`, append `>>`
-- **Pipelines**: Support chain commands with `|`, also support cascade pipes
-- **Background Jobs**: Run commands in background with `&` and track with `jobs`
-- **Quote Support**: Handle single and double quotes
-- **Signal Handling**: Support proper CTRL-C and CTRL-D
-- **Error Handling**: Show comprehensive error messages
+- External commands and built-in commands such as `pwd`, `cd`, `exit`, and `jobs`
+- Input, output, and append redirection with `<`, `>`, and `>>`
+- Pipelines and background jobs
+- Single and double quotes, including incomplete multiline input
+- Signal handling for Ctrl-C and Ctrl-D
+- Basic line editing with cursor movement, insertion, Backspace, and Delete
+- Shell-style syntax and error reporting
 
-## Build & Run
+## Build and Run
 
-### Prerequisites
-- A C17-compatible compiler such as `cc`, GCC, or Clang
-- Clang for the sanitizer targets, especially MSan
-- Python 3 for local tests
-- Linux env
-
-### Build
-```bash
-make                   # Build release version
-make test              # Run local regression tests
-make static            # Run static analysis
-make lint              # Run code linting
-make tidy              # Run clang-tidy checks
-```
-
-The default build uses `CC` (default: `cc`). Sanitizer targets use `CLANG` (default: `clang`), which can be overridden when a specific version is needed.
+Requirements are a C17 compiler, Python 3 for local tests, and a Linux environment. Clang is required for the sanitizer targets, especially MSan.
 
 ```bash
-make CC=gcc
-make msan CLANG=clang-18
-```
-
-### Run
-```bash
+make
+make test
+make asan
+make ubsan
+make msan
+make qa
 ./mumsh
 ```
 
+The default build uses `CC` (`cc` by default), while sanitizer targets use `CLANG` (`clang` by default). Both can be overridden from the command line.
+
+## Architecture
+
+The REPL reads input through the line editor, then passes it through lexing, syntax validation, parsing, and execution. The executor handles built-ins, pipelines, redirection, and background job tracking.
+
+```mermaid
+flowchart LR
+    A[REPL] --> B[Line editor]
+    B --> C[Lexer]
+    C --> D[Syntax validation]
+    D --> E[Parser]
+    E --> F[Executor]
+    F --> G[Built-ins]
+    F --> H[Processes and pipelines]
+    F --> I[Job manager]
+```
+
 ## Project Structure
-```
-+-- src/
-|   +-- main.c             # Main entry point and REPL loop
-|   +-- lexer.c            # Tokenization and quote handling
-|   +-- parser.c           # Command parsing and syntax validation
-|   +-- exec.c             # Process execution and pipeline management
-|   +-- builtin.c          # Built-in commands
-|   +-- jobs.c             # Background job tracking and management
-|   +-- redirect.c         # I/O redirection handling
-|   +-- signalt.c          # Signal handling
-|   +-- cleanup.c          # Memory management and cleanup
-|   +-- syntax.c           # Syntax validation utilities
-|   +-- arrays.c           # Dynamic array management
-+-- include/
-|   +-- mumsh.h            # Main shell constants and definitions
-|   +-- lexer.h            # Lexer interface and token definitions
-|   +-- parser.h           # Parser interface and data structures
-|   +-- exec.h             # Execution engine interface
-|   +-- builtin.h          # Built-in command declarations
-|   +-- jobs.h             # Job management interface
-|   +-- redirect.h         # I/O redirection interface
-|   +-- signalt.h          # Signal handling interface
-|   +-- cleanup.h          # Memory cleanup interface
-|   +-- syntax.h           # Syntax validation interface
-|   +-- arrays.h           # Array utility interface
-|   +-- util.h             # Common utilities and helpers
-+-- Makefile
-+-- CHANGELOG.md
-+-- README.md
-```
+
+- `src/`: shell implementation
+- `include/`: module headers
+- `tests/`: local regression tests
+- `Makefile`: build, analysis, sanitizer, and test targets

@@ -27,3 +27,9 @@
 - Added quote support
 - Added incomplete cmd support
 - Added background running support
+
+## 2026-07-14
+
+- Fixed some minor edge-case bugs
+- Added basic command-line editing
+- Improved build and local tests
