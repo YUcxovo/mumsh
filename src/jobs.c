@@ -1,5 +1,6 @@
 #include "../include/jobs.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -91,13 +92,27 @@ void jobs_update_status(void) {
         job_t *job = &mgr->jobs[i];
 
         if (job->status == JOB_RUNNING) {
-            int status = 0;
-            pid_t result = waitpid(job->pid, &status, WNOHANG);
+            bool all_processes_done = true;
 
-            if (result > 0 || result == -1) {
+            for (size_t pid_index = 0; pid_index < job->pid_count; pid_index++) {
+                pid_t pid = job->pids[pid_index];
+                if (pid == 0) {
+                    continue;
+                }
+
+                int status = 0;
+                pid_t result = waitpid(pid, &status, WNOHANG);
+
+                if (result == pid || (result == -1 && errno == ECHILD)) {
+                    job->pids[pid_index] = 0;
+                } else {
+                    all_processes_done = false;
+                }
+            }
+
+            if (all_processes_done) {
                 job->status = JOB_DONE;
             }
-            // 0: running
         }
     }
 }
