@@ -1,5 +1,7 @@
-CC = clang-18
-CFLAGS = -std=gnu17 -O2 -Wall -Wextra -Werror -pedantic -Wno-unused-result -Wconversion -Wvla
+CC ?= cc
+CLANG ?= clang
+CFLAGS ?= -std=gnu17 -O2 
+CFLAGS += -Wall -Wextra -Werror -pedantic -Wno-unused-result -Wconversion -Wvla
 MUMSH_SRC = $(wildcard src/*.c)
 MUMSH = mumsh
 MUMSH_ASAN = mumsh_asan
@@ -17,13 +19,13 @@ $(MUMSH): $(MUMSH_SRC)
 	$(CC) $(CFLAGS) -o $(MUMSH) $(MUMSH_SRC)
 
 $(MUMSH_ASAN) : $(MUMSH_SRC)
-	$(CC) $(CFLAGS) $(MUMSH_ASAN_FLAGS) -o $(MUMSH_ASAN) $(MUMSH_SRC)
+	$(CLANG) $(CFLAGS) $(MUMSH_ASAN_FLAGS) -o $(MUMSH_ASAN) $(MUMSH_SRC)
 
 $(MUMSH_UBSAN) : $(MUMSH_SRC)
-	$(CC) $(CFLAGS) $(MUMSH_UBSAN_FLAGS) -o $(MUMSH_UBSAN) $(MUMSH_SRC)
+	$(CLANG) $(CFLAGS) $(MUMSH_UBSAN_FLAGS) -o $(MUMSH_UBSAN) $(MUMSH_SRC)
 
 $(MUMSH_MSAN) : $(MUMSH_SRC)
-	$(CC) $(CFLAGS) $(MUMSH_MSAN_FLAGS) -o $(MUMSH_MSAN) $(MUMSH_SRC)
+	$(CLANG) $(CFLAGS) $(MUMSH_MSAN_FLAGS) -o $(MUMSH_MSAN) $(MUMSH_SRC)
 
 .c.o:
 	$(CC) $(CFLAGS) -c $< -o $@

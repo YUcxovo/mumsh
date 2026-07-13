@@ -20,7 +20,8 @@ A simple shell implementation in C that supports essential shell features includ
 ## Build & Run
 
 ### Prerequisites
-- `clang-18`
+- A C17-compatible compiler such as `cc`, GCC, or Clang
+- Clang for the sanitizer targets, especially MSan
 - Linux env
 
 ### Build
@@ -29,6 +30,13 @@ make                   # Build release version
 make static            # Run static analysis
 make lint              # Run code linting
 make tidy              # Run clang-tidy checks
+```
+
+The default build uses `CC` (default: `cc`). Sanitizer targets use `CLANG` (default: `clang`), which can be overridden when a specific version is needed.
+
+```bash
+make CC=gcc
+make msan CLANG=clang-18
 ```
 
 ### Run
