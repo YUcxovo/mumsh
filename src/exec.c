@@ -5,7 +5,6 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -25,8 +24,10 @@ static void cleanup_pipes(int (*pipes)[2], size_t pipe_count);
 static int execute_child_process(const Command *cmd, size_t cmd_index,
                                  size_t total_commands, int (*pipes)[2]);
 static int exec_with_fork(const Command *cmd, child_exec_fn_t child_exec_fn);
+static int exec_builtin_with_redirection(const Command *cmd);
 static void exec_builtin_child(const Command *cmd);
 static void exec_external_child(const Command *cmd);
+static int restore_standard_stream(int saved_fd, int standard_fd, const char *name);
 
 static void setup_pipeline_io(size_t cmd_index, size_t total_commands, int (*pipes)[2]) {
     if (cmd_index > 0) {
@@ -151,8 +152,67 @@ static void exec_external_child(const Command *cmd) {
     }
 }
 
-static int exec_external_builtin(const Command *cmd) {
-    return exec_with_fork(cmd, exec_builtin_child);
+static int restore_standard_stream(int saved_fd, int standard_fd, const char *name) {
+    if (saved_fd == -1) {
+        return 0;
+    }
+
+    int result = 0;
+    if (dup2(saved_fd, standard_fd) == -1) {
+        perror(name);
+        result = -1;
+    }
+    close(saved_fd);
+    return result;
+}
+
+static int exec_builtin_with_redirection(const Command *cmd) {
+    int saved_stdin = -1;
+    int saved_stdout = -1;
+
+    if (cmd->in.type != RD_NONE) {
+        saved_stdin = dup(STDIN_FILENO);
+        if (saved_stdin == -1) {
+            perror("mumsh: dup stdin");
+            return 1;
+        }
+
+        if (setup_input_redirection(&cmd->in) == -1) {
+            close(saved_stdin);
+            return 1;
+        }
+    }
+
+    if (cmd->out.type != RD_NONE) {
+        saved_stdout = dup(STDOUT_FILENO);
+        if (saved_stdout == -1) {
+            perror("mumsh: dup stdout");
+            (void)restore_standard_stream(saved_stdin, STDIN_FILENO, "mumsh: dup2 stdin");
+            return 1;
+        }
+
+        if (setup_output_redirection(&cmd->out) == -1) {
+            close(saved_stdout);
+            (void)restore_standard_stream(saved_stdin, STDIN_FILENO, "mumsh: dup2 stdin");
+            return 1;
+        }
+    }
+
+    int result = exec_builtin(cmd);
+
+    if (cmd->out.type != RD_NONE && fflush(stdout) == EOF) {
+        perror("mumsh: fflush stdout");
+        result = 1;
+    }
+
+    if (restore_standard_stream(saved_stdin, STDIN_FILENO, "mumsh: dup2 stdin") == -1) {
+        result = 1;
+    }
+    if (restore_standard_stream(saved_stdout, STDOUT_FILENO, "mumsh: dup2 stdout") == -1) {
+        result = 1;
+    }
+
+    return result;
 }
 
 static int exec_external(const Command *cmd) {
@@ -165,16 +225,8 @@ int exec_command(const Command *cmd) {
     }
 
     if (is_builtin_command(cmd->argv[0])) {
-        if (strcmp(cmd->argv[0], "cd") == 0) {
-            if (cmd->in.type != RD_NONE || cmd->out.type != RD_NONE) {
-                fprintf(stderr, "mumsh: cd: redirection not supported\n");
-                return 1;
-            }
-            return exec_builtin(cmd);
-        }
-
         if (cmd->in.type != RD_NONE || cmd->out.type != RD_NONE) {
-            return exec_external_builtin(cmd);
+            return exec_builtin_with_redirection(cmd);
         }
         return exec_builtin(cmd);
     }
