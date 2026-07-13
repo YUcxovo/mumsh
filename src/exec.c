@@ -21,6 +21,7 @@ typedef void (*child_exec_fn_t)(const Command *cmd);
 
 static void setup_pipeline_io(size_t cmd_index, size_t total_commands, int (*pipes)[2]);
 static void cleanup_pipes(int (*pipes)[2], size_t pipe_count);
+static void terminate_and_reap_children(const pid_t *pids, size_t count);
 static int execute_child_process(const Command *cmd, size_t cmd_index,
                                  size_t total_commands, int (*pipes)[2]);
 static int exec_with_fork(const Command *cmd, child_exec_fn_t child_exec_fn);
@@ -53,6 +54,24 @@ static void cleanup_pipes(int (*pipes)[2], size_t pipe_count) {
     for (size_t i = 0; i < pipe_count; i++) {
         close(pipes[i][0]);
         close(pipes[i][1]);
+    }
+}
+
+static void terminate_and_reap_children(const pid_t *pids, size_t count) {
+    for (size_t i = 0; i < count; i++) {
+        if (pids[i] > 0) {
+            (void)kill(pids[i], SIGTERM);
+        }
+    }
+
+    for (size_t i = 0; i < count; i++) {
+        if (pids[i] <= 0) {
+            continue;
+        }
+
+        int status = 0;
+        while (waitpid(pids[i], &status, 0) == -1 && errno == EINTR) {
+        }
     }
 }
 
@@ -280,6 +299,7 @@ int exec_pipeline(const Pipeline *pipeline) {
             if (pipes != NULL) {
                 cleanup_pipes(pipes, pipeline->count - 1);
             }
+            terminate_and_reap_children(pids, i);
             free(pipes);
             free(pids);
             return -1;
@@ -292,6 +312,7 @@ int exec_pipeline(const Pipeline *pipeline) {
             if (pipes != NULL) {
                 cleanup_pipes(pipes, pipeline->count - 1);
             }
+            terminate_and_reap_children(pids, i);
             free(pipes);
             free(pids);
             return -1;
