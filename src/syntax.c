@@ -34,6 +34,18 @@ syntax_result_t validate_token_syntax(token_t **tokens, bool allow_incomplete) {
             }
         }
 
+        if (token->type == TOK_BACKGROUND) {
+            if (tokens[i + 1] != NULL) {
+                fprintf(stderr, "syntax error near unexpected token `&'\n");
+                return SYNTAX_ERROR_IMMEDIATE;
+            }
+
+            if (i == 0 || tokens[i - 1]->type == TOK_PIPE) {
+                fprintf(stderr, "error: missing program\n");
+                return SYNTAX_ERROR_MISSING_PROG;
+            }
+        }
+
         if (token->type == TOK_REDIRECT_OUT || token->type == TOK_REDIRECT_IN ||
             token->type == TOK_REDIRECT_APPEND) {
             if (tokens[i + 1] == NULL) {
