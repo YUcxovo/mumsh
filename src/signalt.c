@@ -1,12 +1,11 @@
 #include "../include/signalt.h"
 
 #include <signal.h>
-#include <stdio.h>
+#include <unistd.h>
 
 void handle_sigint(int sig) {
     (void)sig;
-    printf("\n");
-    fflush(stdout);
+    (void)write(STDOUT_FILENO, "\n", 1);
 }
 
 void init_sig(void) {
