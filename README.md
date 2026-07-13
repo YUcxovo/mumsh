@@ -22,11 +22,13 @@ A simple shell implementation in C that supports essential shell features includ
 ### Prerequisites
 - A C17-compatible compiler such as `cc`, GCC, or Clang
 - Clang for the sanitizer targets, especially MSan
+- Python 3 for local tests
 - Linux env
 
 ### Build
 ```bash
 make                   # Build release version
+make test              # Run local regression tests
 make static            # Run static analysis
 make lint              # Run code linting
 make tidy              # Run clang-tidy checks

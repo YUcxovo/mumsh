@@ -9,6 +9,8 @@
 !src/*.h
 !include/
 !include/*.h
+!tests/
+!tests/*.py
 
 # Allow README.md
 !README.md
