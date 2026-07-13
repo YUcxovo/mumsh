@@ -1,9 +1,5 @@
 # mumshell
 
-![CI Status](https://img.shields.io/badge/CI-passing-brightgreen)
-![Language](https://img.shields.io/badge/language-C-blue)
-![License](https://img.shields.io/badge/license-Academic-yellow)
-
 A simple shell implementation in C that supports essential shell features including command execution, I/O redirection, pipelines, and background jobs.
 
 ## Features

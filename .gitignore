@@ -18,5 +18,3 @@
 
 !.gitignore
 !.gitattributes
-!.gitea/
-!.gitea/**
